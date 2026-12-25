@@ -9,6 +9,8 @@
   "permissions": [
     "core:default",
     "core:event:default",
-    "core:window:default"
+    "core:window:default",
+    "global-shortcut:default",
+    "dialog:default"
   ]
 }

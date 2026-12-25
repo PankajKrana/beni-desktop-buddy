@@ -8,6 +8,8 @@ use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tiny_http::{Header, Method, Response, Server};
 
 const PORT: u16 = 43110;
@@ -28,6 +30,7 @@ struct Settings {
     pet_size: i32,
     pomodoro_minutes: i32,
     last_pos: Option<Pos>,
+    custom_model_path: Option<String>,
 }
 
 impl Default for Settings {
@@ -39,6 +42,7 @@ impl Default for Settings {
             pet_size: 210,
             pomodoro_minutes: 0,
             last_pos: None,
+            custom_model_path: None,
         }
     }
 }
@@ -49,6 +53,8 @@ struct SharedState {
     overlay_origin: Mutex<(f64, f64)>,
     pet_rect: Mutex<(f64, f64, f64)>, // (x, y, size) in logical overlay coords
     dragging: Mutex<bool>,
+    visible: Mutex<bool>,
+    pomodoro_ends_at: Mutex<Option<std::time::Instant>>,
 }
 
 impl SharedState {
@@ -212,6 +218,23 @@ fn start_http_bridge(app: AppHandle, root: PathBuf, state: Arc<SharedState>) {
             let url = req.url().to_string();
             let path_only = url.split('?').next().unwrap_or("/");
 
+            if path_only == "/custom-model.glb" {
+                let custom = state.settings.lock().ok().and_then(|s| s.custom_model_path.clone());
+                if let Some(p) = custom {
+                    let path = PathBuf::from(p);
+                    if path.is_file() {
+                        if let Ok(bytes) = fs::read(&path) {
+                            let ct = Header::from_bytes("Content-Type", "model/gltf-binary").unwrap();
+                            let cc = Header::from_bytes("Cache-Control", "no-store").unwrap();
+                            let _ = req.respond(Response::from_data(bytes).with_header(ct).with_header(cc));
+                            continue;
+                        }
+                    }
+                }
+                let _ = req.respond(Response::from_string("No custom model set").with_status_code(404));
+                continue;
+            }
+
             if path_only == "/health" {
                 let body = format!(r#"{{"ok":true,"name":"BENI","runtime":"rust-tauri","port":{PORT}}}"#);
                 let ct = Header::from_bytes("Content-Type", "application/json").unwrap();
@@ -370,7 +393,37 @@ end tell
     });
 }
 
+fn start_pomodoro_monitor(app: AppHandle, state: Arc<SharedState>) {
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_secs(10));
+        let minutes = state.settings.lock().map(|s| s.pomodoro_minutes).unwrap_or(0);
+        if minutes <= 0 {
+            continue;
+        }
+        let fired = {
+            let mut ends = state.pomodoro_ends_at.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(deadline) = *ends {
+                if std::time::Instant::now() >= deadline {
+                    *ends = Some(std::time::Instant::now() + Duration::from_secs((minutes as u64) * 60));
+                    true
+                } else {
+                    false
+                }
+            } else {
+                *ends = Some(std::time::Instant::now() + Duration::from_secs((minutes as u64) * 60));
+                false
+            }
+        };
+        if fired {
+            let _ = app.emit("break-coach", serde_json::json!({
+                "msg": "Time to stretch! Take a quick break."
+            }));
+        }
+    });
+}
+
 fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<()> {
+    let toggle_vis = MenuItem::with_id(app, "toggle_vis", "Show / Hide BENI (Cmd+Shift+B)", true, None::<&str>)?;
     let toggle_roam = MenuItem::with_id(app, "roam", "Toggle Roam Screen", true, None::<&str>)?;
     let toggle_perch = MenuItem::with_id(app, "perch", "Toggle Window Perch", true, None::<&str>)?;
     let toggle_sound = MenuItem::with_id(app, "sound", "Toggle Sound Effects", true, None::<&str>)?;
@@ -378,16 +431,22 @@ fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<()> {
     let size_md = MenuItem::with_id(app, "size_210", "Medium (210px)", true, None::<&str>)?;
     let size_lg = MenuItem::with_id(app, "size_280", "Large (280px)", true, None::<&str>)?;
     let size_menu = Submenu::with_items(app, "Size", true, &[&size_sm, &size_md, &size_lg])?;
+    let pomo_off = MenuItem::with_id(app, "pomo_0", "Off", true, None::<&str>)?;
+    let pomo_25 = MenuItem::with_id(app, "pomo_25", "25 min Focus", true, None::<&str>)?;
+    let pomo_50 = MenuItem::with_id(app, "pomo_50", "50 min Focus", true, None::<&str>)?;
+    let test_break = MenuItem::with_id(app, "test_break", "Test Break Reminder Now", true, None::<&str>)?;
+    let pomo_menu = Submenu::with_items(app, "Focus / Pomodoro Timer", true, &[&pomo_off, &pomo_25, &pomo_50, &test_break])?;
+    let pick_glb = MenuItem::with_id(app, "pick_glb", "Change Character (.glb)…", true, None::<&str>)?;
+    let reset_glb = MenuItem::with_id(app, "reset_glb", "Reset to Default Character", true, None::<&str>)?;
     let test_done = MenuItem::with_id(app, "test_done", "Test: Celebrate (Done)", true, None::<&str>)?;
     let test_run = MenuItem::with_id(app, "test_run", "Test: Battle Ready (Build)", true, None::<&str>)?;
-    let test_break = MenuItem::with_id(app, "test_break", "Test: Break Reminder", true, None::<&str>)?;
     let reset_pos = MenuItem::with_id(app, "reset", "Reset Position", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit BENI", true, None::<&str>)?;
 
     let menu = Menu::with_items(
         app,
-        &[&toggle_roam, &toggle_perch, &toggle_sound, &size_menu, &sep, &test_done, &test_run, &test_break, &reset_pos, &sep, &quit],
+        &[&toggle_vis, &toggle_roam, &toggle_perch, &toggle_sound, &size_menu, &pomo_menu, &sep, &pick_glb, &reset_glb, &sep, &test_done, &test_run, &reset_pos, &sep, &quit],
     )?;
 
     let state_cb = state.clone();
@@ -397,6 +456,16 @@ fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<()> {
         .icon(app.default_window_icon().cloned().unwrap())
         .on_menu_event(move |app, event| {
             match event.id().as_ref() {
+                "toggle_vis" => {
+                    let show = {
+                        let mut v = state_cb.visible.lock().unwrap();
+                        *v = !*v;
+                        *v
+                    };
+                    if let Some(win) = app.get_webview_window("main") {
+                        if show { let _ = win.show(); } else { let _ = win.hide(); }
+                    }
+                }
                 "roam" => {
                     let val = {
                         let mut s = state_cb.settings.lock().unwrap();
@@ -430,6 +499,43 @@ fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<()> {
                     state_cb.save();
                     let _ = app.emit("set-size", size);
                 }
+                "pomo_0" | "pomo_25" | "pomo_50" => {
+                    let mins = event.id().as_ref().trim_start_matches("pomo_").parse::<i32>().unwrap_or(0);
+                    state_cb.settings.lock().unwrap().pomodoro_minutes = mins;
+                    state_cb.save();
+                    let mut ends = state_cb.pomodoro_ends_at.lock().unwrap();
+                    *ends = if mins > 0 {
+                        Some(std::time::Instant::now() + Duration::from_secs((mins as u64) * 60))
+                    } else {
+                        None
+                    };
+                }
+                "pick_glb" => {
+                    let app_h = app.clone();
+                    let st = state_cb.clone();
+                    app.dialog()
+                        .file()
+                        .add_filter("glTF Binary", &["glb"])
+                        .pick_file(move |file_path| {
+                            if let Some(fp) = file_path {
+                                let p = fp.to_string();
+                                if Path::new(&p).is_file() {
+                                    st.settings.lock().unwrap().custom_model_path = Some(p);
+                                    st.save();
+                                    let ts = std::time::SystemTime::now()
+                                        .duration_since(std::time::UNIX_EPOCH)
+                                        .map(|d| d.as_millis())
+                                        .unwrap_or(0);
+                                    let _ = app_h.emit("reload-model", format!("/custom-model.glb?v={ts}"));
+                                }
+                            }
+                        });
+                }
+                "reset_glb" => {
+                    state_cb.settings.lock().unwrap().custom_model_path = None;
+                    state_cb.save();
+                    let _ = app.emit("reload-model", "/assets/model.glb");
+                }
                 "test_done" => {
                     let _ = app.emit("agent-event", serde_json::json!({ "state": "done", "source": "Claude", "msg": "All tests green!" }));
                 }
@@ -456,6 +562,13 @@ fn setup_tray(app: &AppHandle, state: Arc<SharedState>) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             set_ignore_mouse,
             set_pet_rect,
@@ -468,12 +581,19 @@ pub fn run() {
             let config_dir = handle.path().app_config_dir().unwrap_or_else(|_| PathBuf::from("."));
             let settings_path = config_dir.join("settings.json");
             let settings = load_settings(&settings_path);
+            let initial_ends = if settings.pomodoro_minutes > 0 {
+                Some(std::time::Instant::now() + Duration::from_secs((settings.pomodoro_minutes as u64) * 60))
+            } else {
+                None
+            };
             let state = Arc::new(SharedState {
                 settings: Mutex::new(settings.clone()),
                 settings_path,
                 overlay_origin: Mutex::new((0.0, 0.0)),
                 pet_rect: Mutex::new((1000.0, 560.0, settings.pet_size as f64)),
                 dragging: Mutex::new(false),
+                visible: Mutex::new(true),
+                pomodoro_ends_at: Mutex::new(initial_ends),
             });
             app.manage(state.clone());
 
@@ -506,7 +626,24 @@ pub fn run() {
             start_battery_monitor(handle.clone());
             start_window_perch_monitor(handle.clone(), state.clone());
             start_cursor_hit_monitor(handle.clone(), state.clone());
+            start_pomodoro_monitor(handle.clone(), state.clone());
             setup_tray(&handle, state.clone())?;
+
+            // Global hotkey: Cmd+Shift+B toggles BENI visibility
+            let shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::KeyB);
+            let st_hk = state.clone();
+            let _ = handle.global_shortcut().on_shortcut(shortcut, move |app, _sc, ev| {
+                if ev.state() == ShortcutState::Pressed {
+                    let show = {
+                        let mut v = st_hk.visible.lock().unwrap();
+                        *v = !*v;
+                        *v
+                    };
+                    if let Some(win) = app.get_webview_window("main") {
+                        if show { let _ = win.show(); } else { let _ = win.hide(); }
+                    }
+                }
+            });
 
             // Point WebView at local HTTP server so ES modules + model.glb load with zero CORS issues
             if let Some(win) = app.get_webview_window("main") {
