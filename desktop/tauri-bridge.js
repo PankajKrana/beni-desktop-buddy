@@ -1,20 +1,28 @@
 // Tauri v2 shim: exposes the exact same `window.beniBridge` interface as Electron's preload.js,
 // so desktop/pet.js runs unchanged on both Electron and Rust/Tauri.
+// Uses local HTTP /pet-rect for rock-solid cursor hit-testing even when global Tauri IPC isn't injected.
 (() => {
   if (window.beniBridge) return
   const tauri = window.__TAURI__
-  if (!tauri) return
+  const invoke = tauri?.core?.invoke || (() => Promise.resolve())
+  const listen = tauri?.event?.listen || (() => Promise.resolve(() => {}))
 
-  const invoke = tauri.core?.invoke || (() => Promise.resolve())
-  const listen = tauri.event?.listen || (() => Promise.resolve(() => {}))
+  function postRect(payload) {
+    fetch('/pet-rect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {})
+  }
 
   window.beniBridge = {
-    // Rust's start_cursor_hit_monitor owns click-through toggling so pointerenter/leave can't fight it.
     setIgnoreMouse: ignore => {
-      if (!ignore) invoke('set_ignore_mouse', { ignore: false }).catch(() => {})
-      else invoke('set_ignore_mouse', { ignore: true }).catch(() => {})
+      postRect({ dragging: !ignore })
+      invoke('set_ignore_mouse', { ignore: Boolean(ignore) }).catch(() => {})
     },
-    setPetRect: (x, y, size) => invoke('set_pet_rect', { x, y, size }).catch(() => {}),
+    setPetRect: (x, y, size) => {
+      postRect({ x, y, size })
+    },
     openContextMenu: () => invoke('open_context_menu').catch(() => {}),
     focusApp: appName => invoke('focus_app', { appName: String(appName || 'Terminal') }).catch(() => {}),
     savePosition: pos => invoke('save_position', { x: Math.round(pos.x), y: Math.round(pos.y) }).catch(() => {}),

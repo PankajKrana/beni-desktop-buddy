@@ -198,7 +198,7 @@ fn save_position(state: State<'_, Arc<SharedState>>, x: i32, y: i32) {
     state.save();
 }
 
-fn start_http_bridge(app: AppHandle, root: PathBuf) {
+fn start_http_bridge(app: AppHandle, root: PathBuf, state: Arc<SharedState>) {
     thread::spawn(move || {
         let addr = format!("127.0.0.1:{PORT}");
         let server = match Server::http(&addr) {
@@ -217,6 +217,34 @@ fn start_http_bridge(app: AppHandle, root: PathBuf) {
                 let body = format!(r#"{{"ok":true,"name":"BENI","runtime":"rust-tauri","port":{PORT}}}"#);
                 let ct = Header::from_bytes("Content-Type", "application/json").unwrap();
                 let _ = req.respond(Response::from_string(body).with_header(ct));
+                continue;
+            }
+
+            if path_only == "/pet-rect" && req.method() == &Method::Post {
+                let mut body = String::new();
+                if req.as_reader().read_to_string(&mut body).is_ok() {
+                    if let Ok(json) = serde_json::from_str::<serde_json::Value>(&body) {
+                        if let (Some(x), Some(y), Some(size)) = (
+                            json.get("x").and_then(|v| v.as_f64()),
+                            json.get("y").and_then(|v| v.as_f64()),
+                            json.get("size").and_then(|v| v.as_f64()),
+                        ) {
+                            if let Ok(mut r) = state.pet_rect.lock() {
+                                *r = (x, y, size.max(80.0));
+                            }
+                        }
+                        if let Some(dragging) = json.get("dragging").and_then(|v| v.as_bool()) {
+                            if let Ok(mut d) = state.dragging.lock() {
+                                *d = dragging;
+                            }
+                            if let Some(win) = app.get_webview_window("main") {
+                                let _ = win.set_ignore_cursor_events(!dragging);
+                            }
+                        }
+                    }
+                }
+                let ct = Header::from_bytes("Content-Type", "application/json").unwrap();
+                let _ = req.respond(Response::from_string(r#"{"ok":true}"#).with_header(ct));
                 continue;
             }
 
@@ -475,7 +503,7 @@ pub fn run() {
             }
 
             let root = resolve_asset_root(&handle);
-            start_http_bridge(handle.clone(), root);
+            start_http_bridge(handle.clone(), root, state.clone());
             start_battery_monitor(handle.clone());
             start_window_perch_monitor(handle.clone(), state.clone());
             start_cursor_hit_monitor(handle.clone(), state.clone());
