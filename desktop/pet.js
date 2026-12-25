@@ -387,6 +387,7 @@ function pickNextRoam() {
 }
 
 let lastTick = performance.now()
+let lastRectSync = 0
 function tick(now) {
   const dt = Math.min((now - lastTick) / 1000, 0.05)
   lastTick = now
@@ -462,6 +463,10 @@ function tick(now) {
   pet.classList.toggle('airborne', motion.held || falling || motion.y < floorY - 12)
   pet.classList.toggle('flip-x', (roamMode === 'walk' || roamMode === 'run') && dir < 0 && !motion.held && Date.now() >= agentHoldUntil)
   pet.style.transform = `translate3d(${Math.round(motion.x)}px, ${Math.round(motion.y)}px, 0)`
+  if (now - lastRectSync > 80) {
+    lastRectSync = now
+    bridge?.setPetRect?.(motion.x, motion.y, SIZE)
+  }
   requestAnimationFrame(tick)
 }
 

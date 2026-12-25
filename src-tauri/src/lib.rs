@@ -47,6 +47,8 @@ struct SharedState {
     settings: Mutex<Settings>,
     settings_path: PathBuf,
     overlay_origin: Mutex<(f64, f64)>,
+    pet_rect: Mutex<(f64, f64, f64)>, // (x, y, size) in logical overlay coords
+    dragging: Mutex<bool>,
 }
 
 impl SharedState {
@@ -126,10 +128,53 @@ fn map_focus_app(name: &str) -> String {
 }
 
 #[tauri::command]
-fn set_ignore_mouse(app: AppHandle, ignore: bool) {
+fn set_ignore_mouse(app: AppHandle, state: State<'_, Arc<SharedState>>, ignore: bool) {
+    if let Ok(mut d) = state.dragging.lock() {
+        *d = !ignore;
+    }
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.set_ignore_cursor_events(ignore);
     }
+}
+
+#[tauri::command]
+fn set_pet_rect(state: State<'_, Arc<SharedState>>, x: f64, y: f64, size: f64) {
+    if let Ok(mut r) = state.pet_rect.lock() {
+        *r = (x, y, size.max(80.0));
+    }
+}
+
+fn start_cursor_hit_monitor(app: AppHandle, state: Arc<SharedState>) {
+    thread::spawn(move || {
+        let mut last_ignore: Option<bool> = None;
+        loop {
+            thread::sleep(Duration::from_millis(45));
+            let dragging = state.dragging.lock().map(|d| *d).unwrap_or(false);
+            if dragging {
+                if last_ignore != Some(false) {
+                    if let Some(win) = app.get_webview_window("main") {
+                        let _ = win.set_ignore_cursor_events(false);
+                    }
+                    last_ignore = Some(false);
+                }
+                continue;
+            }
+            if let Some(win) = app.get_webview_window("main") {
+                if let (Ok(cursor), Ok(scale)) = (win.cursor_position(), win.scale_factor()) {
+                    let (ox, oy) = *state.overlay_origin.lock().unwrap_or_else(|e| e.into_inner());
+                    let cx = (cursor.x - ox) / scale;
+                    let cy = (cursor.y - oy) / scale;
+                    let (px, py, ps) = *state.pet_rect.lock().unwrap_or_else(|e| e.into_inner());
+                    let inside = cx >= px && cx <= px + ps && cy >= py && cy <= py + ps;
+                    let should_ignore = !inside;
+                    if last_ignore != Some(should_ignore) {
+                        let _ = win.set_ignore_cursor_events(should_ignore);
+                        last_ignore = Some(should_ignore);
+                    }
+                }
+            }
+        }
+    });
 }
 
 #[tauri::command]
@@ -384,6 +429,7 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             set_ignore_mouse,
+            set_pet_rect,
             open_context_menu,
             focus_app,
             save_position
@@ -397,6 +443,8 @@ pub fn run() {
                 settings: Mutex::new(settings.clone()),
                 settings_path,
                 overlay_origin: Mutex::new((0.0, 0.0)),
+                pet_rect: Mutex::new((1000.0, 560.0, settings.pet_size as f64)),
+                dragging: Mutex::new(false),
             });
             app.manage(state.clone());
 
@@ -428,6 +476,7 @@ pub fn run() {
             start_http_bridge(handle.clone(), root);
             start_battery_monitor(handle.clone());
             start_window_perch_monitor(handle.clone(), state.clone());
+            start_cursor_hit_monitor(handle.clone(), state.clone());
             setup_tray(&handle, state.clone())?;
 
             // Point WebView at local HTTP server so ES modules + model.glb load with zero CORS issues

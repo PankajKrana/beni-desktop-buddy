@@ -10,6 +10,7 @@
 
   window.beniBridge = {
     setIgnoreMouse: ignore => invoke('set_ignore_mouse', { ignore: Boolean(ignore) }).catch(() => {}),
+    setPetRect: (x, y, size) => invoke('set_pet_rect', { x, y, size }).catch(() => {}),
     openContextMenu: () => invoke('open_context_menu').catch(() => {}),
     focusApp: appName => invoke('focus_app', { appName: String(appName || 'Terminal') }).catch(() => {}),
     savePosition: pos => invoke('save_position', { x: Math.round(pos.x), y: Math.round(pos.y) }).catch(() => {}),
