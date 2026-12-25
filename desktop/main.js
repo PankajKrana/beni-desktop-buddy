@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, globalShortcut } = require('electron')
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, globalShortcut, dialog } = require('electron')
 const { execFile } = require('child_process')
 const http = require('http')
 const fs = require('fs')
@@ -15,6 +15,7 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.glb': 'model/gltf-binary',
   '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
@@ -35,6 +36,7 @@ const DEFAULT_SETTINGS = {
   petSize: 210,
   pomodoroMinutes: 0,
   lastPos: null,
+  customModelPath: null,
 }
 let settings = { ...DEFAULT_SETTINGS }
 let settingsPath = ''
@@ -353,6 +355,33 @@ function rebuildTrayMenu() {
       })),
     },
     {
+      label: 'Change Character (.glb)…',
+      click: async () => {
+        const res = await dialog.showOpenDialog({
+          title: 'Choose a 3D Character (.glb)',
+          properties: ['openFile'],
+          filters: [{ name: 'glTF Binary Model', extensions: ['glb'] }],
+        })
+        if (res.canceled || !res.filePaths?.[0]) return
+        const picked = res.filePaths[0]
+        if (!fs.existsSync(picked)) return
+        settings.customModelPath = picked
+        saveSettings()
+        rebuildTrayMenu()
+        sendToPet('reload-model', `/custom-model.glb?v=${Date.now()}`)
+      },
+    },
+    ...(settings.customModelPath ? [{
+      label: 'Reset to Default Character',
+      click: () => {
+        settings.customModelPath = null
+        saveSettings()
+        rebuildTrayMenu()
+        sendToPet('reload-model', '/assets/model.glb')
+      },
+    }] : []),
+    { type: 'separator' },
+    {
       label: 'Reset Position',
       click: () => {
         settings.lastPos = null
@@ -390,6 +419,18 @@ function startLocalServer() {
             res.end(JSON.stringify({ ok: false, error: 'Invalid JSON' }))
           }
         })
+        return
+      }
+
+      if (reqUrl.pathname === '/custom-model.glb') {
+        const custom = settings.customModelPath
+        if (!custom || !fs.existsSync(custom)) {
+          res.writeHead(404)
+          res.end('No custom model set')
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-store' })
+        fs.createReadStream(custom).pipe(res)
         return
       }
 

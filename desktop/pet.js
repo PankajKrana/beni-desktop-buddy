@@ -496,21 +496,6 @@ bridge?.onBreakCoach(({ msg }) => {
     showBubble('Stand up & grab water!', 4500)
   }, 4200)
 })
-bridge?.onHydrateSettings(s => {
-  if (!s) return
-  if (typeof s.roamEnabled === 'boolean') roamEnabled = s.roamEnabled
-  if (typeof s.perchEnabled === 'boolean') perchEnabled = s.perchEnabled
-  if (typeof s.soundEnabled === 'boolean') sfx.setEnabled(s.soundEnabled)
-  if (Number.isFinite(s.petSize) && s.petSize >= 100) {
-    SIZE = s.petSize
-    pet.style.width = `${SIZE}px`
-    pet.style.height = `${SIZE}px`
-  }
-  if (s.lastPos && Number.isFinite(s.lastPos.x) && Number.isFinite(s.lastPos.y)) {
-    motion.x = Math.max(0, Math.min(viewW - SIZE, s.lastPos.x))
-    motion.y = Math.max(0, Math.min(viewH - SIZE - FLOOR_MARGIN, s.lastPos.y))
-  }
-})
 bridge?.onSetSound(enabled => { sfx.setEnabled(enabled) })
 bridge?.onSetSize(newSize => {
   const prevFloorY = viewH - SIZE - FLOOR_MARGIN
@@ -535,10 +520,118 @@ bridge?.onViewport(({ width, height }) => {
   motion.y = Math.min(motion.y, Math.max(0, viewH - SIZE - FLOOR_MARGIN))
 })
 
-// Boot Three.js stage using the exact same ../stage.js and ../assets/model.glb
-mount(stageHost, motion)
-  .then(mounted => {
-    stage = mounted
+// --- Cursor-proximity reactions (subtle head tracking + occasional wave/shy) ---
+let lastProximityAt = 0
+window.addEventListener('pointermove', e => {
+  const cx = motion.x + SIZE / 2
+  const cy = motion.y + SIZE / 2
+  const dx = e.clientX - cx
+  const dy = e.clientY - cy
+  const dist = Math.hypot(dx, dy)
+  motion.lookX = Math.max(-1, Math.min(1, dx / 260))
+  motion.lookY = Math.max(-1, Math.min(1, dy / 260))
+
+  if (
+    dist < 150 &&
+    !motion.held &&
+    !falling &&
+    Date.now() >= agentHoldUntil &&
+    Date.now() - lastProximityAt > 26000
+  ) {
+    lastProximityAt = Date.now()
+    const clip = Math.random() < 0.55 ? 'Greeting' : 'Shy'
+    playClip(clip)
+    showBubble(clip === 'Greeting' ? 'Hey!' : 'Oh, hi there!', 1800)
+    playSfx('greeting', [523, 659])
+    agentHoldUntil = Date.now() + 2000
+  }
+}, { passive: true })
+
+// --- Time-of-day idle personality routines ---
+const TOD_STORAGE_KEY = 'beni_tod_state_v1'
+let lastLateNightAlert = 0
+
+function checkTimeOfDay() {
+  if (motion.held || falling || Date.now() < agentHoldUntil) return
+  const now = new Date()
+  const hour = now.getHours()
+  const today = now.toISOString().slice(0, 10)
+  let state = {}
+  try { state = JSON.parse(localStorage.getItem(TOD_STORAGE_KEY) || '{}') } catch {}
+
+  if (hour >= 5 && hour < 12 && state.morning !== today) {
+    state.morning = today
+    localStorage.setItem(TOD_STORAGE_KEY, JSON.stringify(state))
+    playClip('Greeting')
+    showBubble('Good morning! Ready to ship?', 4500)
+    playSfx('greeting', [523, 659, 784])
+    agentHoldUntil = Date.now() + 4500
+  } else if (hour >= 14 && hour < 17 && state.afternoon !== today) {
+    state.afternoon = today
+    localStorage.setItem(TOD_STORAGE_KEY, JSON.stringify(state))
+    playClip('Stretch')
+    showBubble('Afternoon stretch check!', 4000)
+    playSfx('alert', [587, 784])
+    agentHoldUntil = Date.now() + 4000
+  } else if (hour >= 0 && hour < 5 && Date.now() - lastLateNightAlert > 2 * 60 * 60 * 1000) {
+    lastLateNightAlert = Date.now()
+    playClip('Sleepy')
+    showBubble('Late-night coding? Get some rest soon.', 5200)
+    playSfx('sleep', [330, 294])
+    agentHoldUntil = Date.now() + 5200
+  }
+}
+
+setTimeout(checkTimeOfDay, 6500)
+setInterval(checkTimeOfDay, 10 * 60 * 1000)
+
+// Boot Three.js stage using the exact same ../stage.js and model path
+async function loadModelStage(modelUrl) {
+  window.COMPANION_CONFIG = { ...(window.COMPANION_CONFIG || {}), modelPath: modelUrl || '/assets/model.glb' }
+  if (stage) {
+    try { stage.destroy() } catch {}
+    stage = null
+  }
+  stageHost.innerHTML = ''
+  const mounted = await mount(stageHost, motion)
+  stage = mounted
+}
+
+bridge?.onReloadModel(url => {
+  showBubble('Loading character…', 2000)
+  loadModelStage(url)
+    .then(() => {
+      playClip('Greeting')
+      showBubble('New character loaded!', 2600)
+      playSfx('celebrate', [523, 659, 784])
+    })
+    .catch(err => {
+      console.error('Failed to load custom GLB:', err)
+      showBubble('Could not load .glb', 3500)
+    })
+})
+
+bridge?.onHydrateSettings(s => {
+  if (!s) return
+  if (typeof s.roamEnabled === 'boolean') roamEnabled = s.roamEnabled
+  if (typeof s.perchEnabled === 'boolean') perchEnabled = s.perchEnabled
+  if (typeof s.soundEnabled === 'boolean') sfx.setEnabled(s.soundEnabled)
+  if (Number.isFinite(s.petSize) && s.petSize >= 100) {
+    SIZE = s.petSize
+    pet.style.width = `${SIZE}px`
+    pet.style.height = `${SIZE}px`
+  }
+  if (s.lastPos && Number.isFinite(s.lastPos.x) && Number.isFinite(s.lastPos.y)) {
+    motion.x = Math.max(0, Math.min(viewW - SIZE, s.lastPos.x))
+    motion.y = Math.max(0, Math.min(viewH - SIZE - FLOOR_MARGIN, s.lastPos.y))
+  }
+  if (s.customModelPath) {
+    loadModelStage(`/custom-model.glb?v=${Date.now()}`).catch(() => loadModelStage('/assets/model.glb'))
+  }
+})
+
+loadModelStage('/assets/model.glb')
+  .then(() => {
     playClip('Greeting')
     showBubble('Ready to hang out!', 3200)
     agentHoldUntil = Date.now() + 3000

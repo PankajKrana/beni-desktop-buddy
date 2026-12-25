@@ -43,16 +43,23 @@ export function createSfx({ baseUrl = '/assets/sfx/', enabled = true, volume = 0
 
   async function tryPlayFile(name) {
     if (!name || missing.has(name)) return false
-    const url = `${baseUrl}${name}.mp3`
     try {
       let audio = cache.get(name)
       if (!audio) {
-        const res = await fetch(url, { method: 'HEAD' })
-        if (!res.ok) {
+        let foundUrl = null
+        for (const ext of ['mp3', 'wav', 'ogg']) {
+          const url = `${baseUrl}${name}.${ext}`
+          const res = await fetch(url, { method: 'HEAD' })
+          if (res.ok) {
+            foundUrl = url
+            break
+          }
+        }
+        if (!foundUrl) {
           missing.add(name)
           return false
         }
-        audio = new Audio(url)
+        audio = new Audio(foundUrl)
         audio.preload = 'auto'
         cache.set(name, audio)
       }
