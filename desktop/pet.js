@@ -6,8 +6,51 @@ const sfx = createSfx({ baseUrl: '/assets/sfx/', enabled: true, volume: 0.65 })
 const pet = document.getElementById('pet')
 const stageHost = document.getElementById('stage-host')
 const bubble = document.getElementById('bubble')
-const statusDot = document.getElementById('status-dot')
+const agentBadges = document.getElementById('agent-badges')
 const bridge = window.beniBridge
+
+// Color-coded multi-agent active sessions (e.g., Claude, Antigravity, Cursor, Build)
+const AGENT_COLORS = {
+  claude: '#ff6b35',
+  antigravity: '#38bdf8',
+  cursor: '#a855f7',
+  vscode: '#3b82f6',
+  code: '#3b82f6',
+  build: '#f5b642',
+  mac: '#4ade80',
+}
+const activeSessions = new Map() // sourceName -> { color, state, expiresAt }
+let lastFocusApp = 'Terminal'
+
+function pickAgentColor(name, fallback) {
+  return AGENT_COLORS[String(name || '').toLowerCase()] || fallback || '#4cd964'
+}
+
+function renderAgentBadges() {
+  const now = Date.now()
+  for (const [name, info] of activeSessions.entries()) {
+    if (info.expiresAt <= now) activeSessions.delete(name)
+  }
+  const entries = [...activeSessions.entries()].slice(0, 3)
+  agentBadges.replaceChildren(...entries.map(([name, info]) => {
+    const pill = document.createElement('span')
+    pill.className = 'agent-pill'
+    pill.style.setProperty('--dot', info.color)
+    const dot = document.createElement('i')
+    const label = document.createTextNode(name)
+    pill.append(dot, label)
+    return pill
+  }))
+}
+
+setInterval(renderAgentBadges, 2000)
+
+bubble.addEventListener('click', e => {
+  e.stopPropagation()
+  if (lastFocusApp) bridge?.focusApp(lastFocusApp)
+})
+bubble.addEventListener('pointerenter', () => { hovering = true; updateMouseIgnore() })
+bubble.addEventListener('pointerleave', () => { hovering = false; updateMouseIgnore() })
 
 let SIZE = 210
 const FLOOR_MARGIN = 4
@@ -118,13 +161,20 @@ function showBubble(text, ms = 3200) {
   }
 }
 
-function setStatusDot(color) {
-  if (!color) {
-    statusDot.hidden = true
+function setStatusDot(color, sourceName, stateKey) {
+  if (!color || stateKey === 'idle') {
+    if (sourceName) activeSessions.delete(sourceName)
+    else activeSessions.clear()
+    renderAgentBadges()
     return
   }
-  statusDot.style.background = color
-  statusDot.hidden = false
+  const label = String(sourceName || 'Agent').slice(0, 14)
+  activeSessions.set(label, {
+    color: pickAgentColor(label, color),
+    state: stateKey || 'active',
+    expiresAt: Date.now() + 28000,
+  })
+  renderAgentBadges()
 }
 
 function playClip(clip) {
@@ -150,12 +200,16 @@ function handleAgentEvent(payload) {
     ms: 4500,
     notes: [523],
   }
-  const sourcePrefix = payload?.source ? `[${String(payload.source).slice(0, 18)}] ` : ''
+  const sourceName = payload?.source ? String(payload.source).slice(0, 18) : ''
+  if (payload?.app) lastFocusApp = String(payload.app)
+  else if (sourceName) lastFocusApp = sourceName
+
+  const sourcePrefix = sourceName ? `[${sourceName}] ` : ''
   const msg = payload?.msg !== undefined ? `${sourcePrefix}${String(payload.msg)}` : (def.msg ? `${sourcePrefix}${def.msg}` : '')
   const duration = Number(payload?.duration) > 0 ? Number(payload.duration) : def.ms
 
   playClip(def.clip)
-  setStatusDot(def.color)
+  setStatusDot(def.color, sourceName || 'Claude', key)
   showBubble(msg, duration > 0 ? duration : 3000)
   const SFX_BY_STATE = {
     start: 'greeting', greeting: 'greeting',
@@ -433,7 +487,7 @@ bridge?.onActiveWindow(winRect => {
 bridge?.onBreakCoach(({ msg }) => {
   clearTimeout(breakTimer)
   playClip('Stretch')
-  setStatusDot('#ffb703')
+  setStatusDot('#ffb703', 'Break', 'needs_input')
   showBubble(msg || 'Time to stretch!', 9000)
   playSfx('alert', [587, 784, 587])
   agentHoldUntil = Date.now() + 9000

@@ -122,6 +122,71 @@ function getPomodoroLabel() {
 }
 
 // --- Active macOS window top-edge detection (for perching on editors/browsers) ---
+const FOCUS_APP_MAP = {
+  claude: 'Terminal',
+  antigravity: 'Terminal',
+  terminal: 'Terminal',
+  iterm: 'iTerm',
+  iterm2: 'iTerm',
+  warp: 'Warp',
+  cursor: 'Cursor',
+  vscode: 'Visual Studio Code',
+  code: 'Visual Studio Code',
+  'visual studio code': 'Visual Studio Code',
+  xcode: 'Xcode',
+}
+
+function focusTargetApp(nameHint) {
+  if (process.platform !== 'darwin') return
+  const raw = String(nameHint || 'Terminal').trim()
+  const mapped = FOCUS_APP_MAP[raw.toLowerCase()] || raw
+  // Strict character allowlist — safe app name only
+  const safeName = /^[A-Za-z0-9 ._-]{1,40}$/.test(mapped) ? mapped : 'Terminal'
+  execFile('open', ['-a', safeName], { timeout: 2000 }, () => {})
+}
+
+// --- macOS battery monitor (low-battery & charging reactions) ---
+let batteryInterval = null
+let lastBatteryState = { charging: null, lowAlerted: false, fullAlerted: false }
+
+function pollBattery() {
+  if (process.platform !== 'darwin') return
+  execFile('pmset', ['-g', 'batt'], { timeout: 1500 }, (err, stdout) => {
+    if (err || !stdout) return
+    const text = String(stdout)
+    const pctMatch = text.match(/(\d{1,3})%/)
+    if (!pctMatch) return
+    const pct = Number(pctMatch[1])
+    const isCharging = /AC Power|charging|finishing charge/i.test(text) && !/discharging/i.test(text)
+
+    if (lastBatteryState.charging === false && isCharging) {
+      sendToPet('agent-event', {
+        state: 'running',
+        source: 'Mac',
+        msg: `Charging (${pct}%)! Firing up!`,
+      })
+    } else if (!isCharging && pct <= 20 && !lastBatteryState.lowAlerted) {
+      lastBatteryState.lowAlerted = true
+      sendToPet('agent-event', {
+        state: pct <= 10 ? 'failed' : 'sleep',
+        source: 'Mac',
+        msg: `Low battery (${pct}%)… plug me in!`,
+      })
+    } else if (isCharging && pct >= 100 && !lastBatteryState.fullAlerted) {
+      lastBatteryState.fullAlerted = true
+      sendToPet('agent-event', {
+        state: 'done',
+        source: 'Mac',
+        msg: 'Fully charged! 100%!',
+      })
+    }
+
+    if (isCharging || pct > 25) lastBatteryState.lowAlerted = false
+    if (pct < 98) lastBatteryState.fullAlerted = false
+    lastBatteryState.charging = isCharging
+  })
+}
+
 let perchInterval = null
 
 function pollActiveWindow() {
@@ -414,6 +479,10 @@ ipcMain.on('open-context-menu', () => {
   if (tray) tray.popUpContextMenu()
 })
 
+ipcMain.on('focus-app', (_event, appName) => {
+  focusTargetApp(appName)
+})
+
 ipcMain.on('save-position', (_event, pos) => {
   if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
     settings.lastPos = { x: Math.round(pos.x), y: Math.round(pos.y) }
@@ -434,6 +503,8 @@ app.whenReady().then(async () => {
   else rebuildTrayMenu()
 
   perchInterval = setInterval(pollActiveWindow, 3500)
+  setTimeout(pollBattery, 4000)
+  batteryInterval = setInterval(pollBattery, 60000)
 
   globalShortcut.register('CommandOrControl+Shift+B', () => {
     if (!win || win.isDestroyed()) return
@@ -448,6 +519,7 @@ app.on('will-quit', () => {
   saveSettings(true)
   clearInterval(pomodoroTimer)
   clearInterval(perchInterval)
+  clearInterval(batteryInterval)
   globalShortcut.unregisterAll()
   server?.close()
 })

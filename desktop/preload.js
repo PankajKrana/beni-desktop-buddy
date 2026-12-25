@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('beniBridge', {
   setIgnoreMouse: ignore => ipcRenderer.send('set-ignore-mouse', ignore),
   openContextMenu: () => ipcRenderer.send('open-context-menu'),
+  focusApp: appName => ipcRenderer.send('focus-app', appName),
   savePosition: pos => ipcRenderer.send('save-position', pos),
   onAgentEvent: cb => ipcRenderer.on('agent-event', (_e, data) => cb(data)),
   onPlayClip: cb => ipcRenderer.on('play-clip', (_e, clip) => cb(clip)),

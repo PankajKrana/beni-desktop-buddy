@@ -79,7 +79,14 @@ html, body {
   text-align: center;
   white-space: normal;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bubble:hover {
+  transform: translateX(-50%) translateY(-2px);
+  box-shadow: 0 10px 26px rgba(255, 75, 54, 0.35);
 }
 
 .bubble::after {
@@ -126,19 +133,37 @@ html, body {
   50% { transform: translateY(-12px) rotate(6deg); opacity: 1; }
 }
 
-.status-dot {
+.agent-badges {
   position: absolute;
-  top: 18px;
-  left: 26px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #4cd964;
-  border: 2px solid #fffaf6;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
   pointer-events: none;
+  z-index: 5;
 }
 
-.status-dot[hidden] {
-  display: none;
+.agent-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 11, 22, 0.88);
+  color: #fffaf6;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+}
+
+.agent-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot, #4cd964);
+  box-shadow: 0 0 6px var(--dot, #4cd964);
 }
