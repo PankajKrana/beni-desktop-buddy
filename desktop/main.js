@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, globalShortcut } = require('electron')
+const { execFile } = require('child_process')
 const http = require('http')
 const fs = require('fs')
 const path = require('path')
@@ -13,6 +14,8 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.glb': 'model/gltf-binary',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
 }
@@ -24,14 +27,147 @@ const ALL_CLIPS = [
   'Angry', 'Sad', 'Crying', 'Scared', 'Sleepy',
 ]
 
+// --- Persistent settings (stored in macOS Application Support) ---
+const DEFAULT_SETTINGS = {
+  roamEnabled: true,
+  soundEnabled: true,
+  perchEnabled: true,
+  petSize: 210,
+  pomodoroMinutes: 0,
+  lastPos: null,
+}
+let settings = { ...DEFAULT_SETTINGS }
+let settingsPath = ''
+let saveTimer = null
+
+function loadSettings() {
+  try {
+    settingsPath = path.join(app.getPath('userData'), 'settings.json')
+    if (fs.existsSync(settingsPath)) {
+      const parsed = JSON.parse(fs.readFileSync(settingsPath, 'utf8'))
+      settings = { ...DEFAULT_SETTINGS, ...parsed }
+    }
+  } catch {
+    settings = { ...DEFAULT_SETTINGS }
+  }
+}
+
+function saveSettings(immediate = false) {
+  if (!settingsPath) return
+  const flush = () => {
+    try {
+      fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
+      fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n')
+    } catch {}
+  }
+  clearTimeout(saveTimer)
+  if (immediate) flush()
+  else saveTimer = setTimeout(flush, 350)
+}
+
+// --- Multi-monitor union bounds ---
+function getAllDisplaysBounds() {
+  const displays = screen.getAllDisplays()
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const d of displays) {
+    const wa = d.workArea
+    minX = Math.min(minX, wa.x)
+    minY = Math.min(minY, wa.y)
+    maxX = Math.max(maxX, wa.x + wa.width)
+    maxY = Math.max(maxY, wa.y + wa.height)
+  }
+  return { x: minX, y: minY, width: Math.max(400, maxX - minX), height: Math.max(300, maxY - minY) }
+}
+
 let win = null
 let tray = null
 let server = null
-let roamEnabled = true
-let soundEnabled = true
 let petVisible = true
-let petScale = 1
-let loginStart = false
+let overlayBounds = { x: 0, y: 0, width: 1280, height: 800 }
+
+// --- Pomodoro / Break Coach ---
+let pomodoroTimer = null
+let pomodoroEndsAt = 0
+
+function triggerBreakCoach() {
+  sendToPet('break-coach', {
+    msg: 'Time to stretch! Take a quick break.',
+  })
+}
+
+function setPomodoro(minutes) {
+  clearInterval(pomodoroTimer)
+  pomodoroTimer = null
+  pomodoroEndsAt = 0
+  settings.pomodoroMinutes = minutes
+  saveSettings()
+
+  if (minutes > 0) {
+    pomodoroEndsAt = Date.now() + minutes * 60 * 1000
+    pomodoroTimer = setInterval(() => {
+      if (Date.now() >= pomodoroEndsAt) {
+        triggerBreakCoach()
+        pomodoroEndsAt = Date.now() + minutes * 60 * 1000
+      }
+      rebuildTrayMenu()
+    }, 15000)
+  }
+  rebuildTrayMenu()
+}
+
+function getPomodoroLabel() {
+  if (!settings.pomodoroMinutes || !pomodoroEndsAt) return 'Focus Timer: Off'
+  const left = Math.max(1, Math.ceil((pomodoroEndsAt - Date.now()) / 60000))
+  return `Focus Timer: ${left}m left`
+}
+
+// --- Active macOS window top-edge detection (for perching on editors/browsers) ---
+let perchInterval = null
+
+function pollActiveWindow() {
+  if (process.platform !== 'darwin' || !settings.perchEnabled || !petVisible) return
+  const script = `
+    tell application "System Events"
+      set frontProc to first process whose frontmost is true
+      set procName to name of frontProc
+      if procName is "BENI" or procName is "Electron" then return ""
+      if (count of windows of frontProc) is 0 then return ""
+      set winPos to position of window 1 of frontProc
+      set winSize to size of window 1 of frontProc
+      return procName & "|" & (item 1 of winPos) & "|" & (item 2 of winPos) & "|" & (item 1 of winSize) & "|" & (item 2 of winSize)
+    end tell
+  `
+  execFile('osascript', ['-e', script], { timeout: 1500 }, (err, stdout) => {
+    if (err || !stdout) {
+      sendToPet('active-window', null)
+      return
+    }
+    const line = String(stdout).trim()
+    if (!line) {
+      sendToPet('active-window', null)
+      return
+    }
+    const parts = line.split('|')
+    if (parts.length !== 5) return
+    const [appName, x, y, w, h] = parts
+    const nx = Number(x)
+    const ny = Number(y)
+    const nw = Number(w)
+    const nh = Number(h)
+    if (![nx, ny, nw, nh].every(Number.isFinite) || nw < 120 || nh < 80) {
+      sendToPet('active-window', null)
+      return
+    }
+    // Convert global macOS coords into overlay-window-relative coords
+    sendToPet('active-window', {
+      app: appName,
+      x: nx - overlayBounds.x,
+      y: ny - overlayBounds.y,
+      width: nw,
+      height: nh,
+    })
+  })
+}
 
 function sendToPet(channel, payload) {
   if (win && !win.isDestroyed()) {
@@ -40,10 +176,9 @@ function sendToPet(channel, payload) {
 }
 
 function createTrayIcon() {
-  // Simple crisp 16x16 flame/diamond tray icon encoded as SVG data URI
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
-    <path d="M12 2c2.5 3.6 6 6.2 6 11a6 6 0 1 1-12 0c0-2.6 1.2-4.8 2.6-6.2-.1 1.6.7 2.8 1.9 3C10.8 6.8 11.4 4.2 12 2Z" fill="#e04f3e"/>
-    <path d="M12 11c1.2 1.4 2.6 2.5 2.6 4.3a2.6 2.6 0 1 1-5.2 0c0-1.4 1.2-2.7 2.6-4.3Z" fill="#ffd9a0"/>
+    <path d="M12 2c2.5 3.6 6 6.2 6 11a6 6 0 1 1-12 0c0-2.6 1.2-4.8 2.6-6.2-.1 1.6.7 2.8 1.9 3C10.8 6.8 11.4 4.2 12 2Z" fill="#ff4b36"/>
+    <path d="M12 11c1.2 1.4 2.6 2.5 2.6 4.3a2.6 2.6 0 1 1-5.2 0c0-1.4 1.2-2.7 2.6-4.3Z" fill="#ffb703"/>
   </svg>`
   const img = nativeImage.createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`)
   return img.resize({ width: 18, height: 18 })
@@ -51,8 +186,14 @@ function createTrayIcon() {
 
 function rebuildTrayMenu() {
   if (!tray) return
+  let loginStart = false
+  try {
+    loginStart = Boolean(app.getLoginItemSettings().openAtLogin)
+  } catch {}
+
   const menu = Menu.buildFromTemplate([
     { label: 'BENI — Desktop Buddy', enabled: false },
+    { label: getPomodoroLabel(), enabled: false },
     { type: 'separator' },
     {
       label: 'Show BENI (Cmd+Shift+B)',
@@ -69,9 +210,19 @@ function rebuildTrayMenu() {
     {
       label: 'Size',
       submenu: [
-        { label: 'Tiny (150px)', type: 'radio', checked: petScale === 0.72, click: () => { petScale = 0.72; sendToPet('set-size', 150) } },
-        { label: 'Medium (210px)', type: 'radio', checked: petScale === 1, click: () => { petScale = 1; sendToPet('set-size', 210) } },
-        { label: 'Large (280px)', type: 'radio', checked: petScale === 1.33, click: () => { petScale = 1.33; sendToPet('set-size', 280) } },
+        { label: 'Tiny (150px)', type: 'radio', checked: settings.petSize === 150, click: () => { settings.petSize = 150; saveSettings(); sendToPet('set-size', 150) } },
+        { label: 'Medium (210px)', type: 'radio', checked: settings.petSize === 210, click: () => { settings.petSize = 210; saveSettings(); sendToPet('set-size', 210) } },
+        { label: 'Large (280px)', type: 'radio', checked: settings.petSize === 280, click: () => { settings.petSize = 280; saveSettings(); sendToPet('set-size', 280) } },
+      ],
+    },
+    {
+      label: 'Focus / Pomodoro Timer',
+      submenu: [
+        { label: 'Off', type: 'radio', checked: settings.pomodoroMinutes === 0, click: () => setPomodoro(0) },
+        { label: '25 min Focus', type: 'radio', checked: settings.pomodoroMinutes === 25, click: () => setPomodoro(25) },
+        { label: '50 min Focus', type: 'radio', checked: settings.pomodoroMinutes === 50, click: () => setPomodoro(50) },
+        { type: 'separator' },
+        { label: 'Test Break Reminder Now', click: () => triggerBreakCoach() },
       ],
     },
     {
@@ -79,27 +230,39 @@ function rebuildTrayMenu() {
       type: 'checkbox',
       checked: loginStart,
       click: item => {
-        loginStart = item.checked
-        app.setLoginItemSettings({ openAtLogin: loginStart })
+        app.setLoginItemSettings({ openAtLogin: item.checked })
       },
     },
     { type: 'separator' },
     {
       label: 'Roam Screen',
       type: 'checkbox',
-      checked: roamEnabled,
+      checked: settings.roamEnabled,
       click: item => {
-        roamEnabled = item.checked
-        sendToPet('set-roam', roamEnabled)
+        settings.roamEnabled = item.checked
+        saveSettings()
+        sendToPet('set-roam', settings.roamEnabled)
       },
     },
     {
-      label: 'Sound Chimes',
+      label: 'Sit on Active Windows',
       type: 'checkbox',
-      checked: soundEnabled,
+      checked: settings.perchEnabled,
       click: item => {
-        soundEnabled = item.checked
-        sendToPet('set-sound', soundEnabled)
+        settings.perchEnabled = item.checked
+        saveSettings()
+        sendToPet('set-perch', settings.perchEnabled)
+        if (!settings.perchEnabled) sendToPet('active-window', null)
+      },
+    },
+    {
+      label: 'Sound Effects',
+      type: 'checkbox',
+      checked: settings.soundEnabled,
+      click: item => {
+        settings.soundEnabled = item.checked
+        saveSettings()
+        sendToPet('set-sound', settings.soundEnabled)
       },
     },
     { type: 'separator' },
@@ -126,7 +289,11 @@ function rebuildTrayMenu() {
     },
     {
       label: 'Reset Position',
-      click: () => sendToPet('reset-pos'),
+      click: () => {
+        settings.lastPos = null
+        saveSettings()
+        sendToPet('reset-pos')
+      },
     },
     { type: 'separator' },
     { label: `Bridge: http://127.0.0.1:${PORT}/event`, enabled: false },
@@ -141,7 +308,6 @@ function startLocalServer() {
     server = http.createServer((req, res) => {
       const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`)
 
-      // Local agent event bridge (localhost only)
       if (reqUrl.pathname === '/event' && req.method === 'POST') {
         let body = ''
         req.on('data', chunk => {
@@ -164,11 +330,10 @@ function startLocalServer() {
 
       if (reqUrl.pathname === '/health') {
         res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ ok: true, name: 'BENI', port: PORT }))
+        res.end(JSON.stringify({ ok: true, name: 'BENI', port: PORT, displays: screen.getAllDisplays().length }))
         return
       }
 
-      // Safe static file serving inside ROOT (strict path containment)
       const rel = reqUrl.pathname === '/' ? '/desktop/pet.html' : reqUrl.pathname
       const fullPath = path.resolve(ROOT, '.' + decodeURIComponent(rel))
       if (!fullPath.startsWith(ROOT + path.sep) && fullPath !== ROOT) {
@@ -195,12 +360,12 @@ function startLocalServer() {
 }
 
 function createWindow() {
-  const { workArea } = screen.getPrimaryDisplay()
+  overlayBounds = getAllDisplaysBounds()
   win = new BrowserWindow({
-    x: workArea.x,
-    y: workArea.y,
-    width: workArea.width,
-    height: workArea.height,
+    x: overlayBounds.x,
+    y: overlayBounds.y,
+    width: overlayBounds.width,
+    height: overlayBounds.height,
     transparent: true,
     frame: false,
     hasShadow: false,
@@ -218,21 +383,26 @@ function createWindow() {
     },
   })
 
-  // Keep above regular windows and visible on all macOS Spaces
   win.setAlwaysOnTop(true, 'floating')
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-  // Default click-through so desktop & apps remain usable
   win.setIgnoreMouseEvents(true, { forward: true })
 
   win.loadURL(`http://127.0.0.1:${PORT}/desktop/pet.html`)
 
+  win.webContents.on('did-finish-load', () => {
+    sendToPet('viewport', { width: overlayBounds.width, height: overlayBounds.height })
+    sendToPet('hydrate-settings', settings)
+  })
+
   const updateBounds = () => {
     if (!win || win.isDestroyed()) return
-    const wa = screen.getPrimaryDisplay().workArea
-    win.setBounds(wa)
-    sendToPet('viewport', { width: wa.width, height: wa.height })
+    overlayBounds = getAllDisplaysBounds()
+    win.setBounds(overlayBounds)
+    sendToPet('viewport', { width: overlayBounds.width, height: overlayBounds.height })
   }
   screen.on('display-metrics-changed', updateBounds)
+  screen.on('display-added', updateBounds)
+  screen.on('display-removed', updateBounds)
 }
 
 ipcMain.on('set-ignore-mouse', (_event, ignore) => {
@@ -244,19 +414,26 @@ ipcMain.on('open-context-menu', () => {
   if (tray) tray.popUpContextMenu()
 })
 
+ipcMain.on('save-position', (_event, pos) => {
+  if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+    settings.lastPos = { x: Math.round(pos.x), y: Math.round(pos.y) }
+    saveSettings()
+  }
+})
+
 app.whenReady().then(async () => {
-  // Hide from macOS Dock so it lives cleanly as a menu-bar desktop companion
   if (process.platform === 'darwin' && app.dock) app.dock.hide()
+  loadSettings()
 
   await startLocalServer()
   createWindow()
 
   tray = new Tray(createTrayIcon())
   tray.setToolTip(`BENI Desktop Buddy (http://127.0.0.1:${PORT}/event)`)
-  try {
-    loginStart = Boolean(app.getLoginItemSettings().openAtLogin)
-  } catch {}
-  rebuildTrayMenu()
+  if (settings.pomodoroMinutes > 0) setPomodoro(settings.pomodoroMinutes)
+  else rebuildTrayMenu()
+
+  perchInterval = setInterval(pollActiveWindow, 3500)
 
   globalShortcut.register('CommandOrControl+Shift+B', () => {
     if (!win || win.isDestroyed()) return
@@ -268,6 +445,9 @@ app.whenReady().then(async () => {
 })
 
 app.on('will-quit', () => {
+  saveSettings(true)
+  clearInterval(pomodoroTimer)
+  clearInterval(perchInterval)
   globalShortcut.unregisterAll()
   server?.close()
 })

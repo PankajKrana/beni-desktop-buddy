@@ -71,10 +71,13 @@ const AGENT_STATES = {
 
 let stage = null
 let roamEnabled = true
+let perchEnabled = true
+let activeWin = null
 let bubbleTimer = 0
 let agentHoldUntil = 0
 let lastEventAt = 0
 let lastEventPriority = 0
+let breakTimer = 0
 let roamMode = 'sit' // 'walk' | 'run' | 'sit' | 'climb' | 'stretch' | 'sleep'
 let roamTimer = 3.5
 let dir = 1
@@ -260,7 +263,8 @@ function release() {
     return
   }
 
-  const floorY = viewH - SIZE - FLOOR_MARGIN
+  bridge?.savePosition({ x: motion.x, y: motion.y })
+  const floorY = getFloorYForX(motion.x)
   if (motion.y < floorY - 6 || Math.abs(motion.vy) > 2) {
     falling = true
     playClip('Fall')
@@ -268,6 +272,21 @@ function release() {
   } else {
     playClip('Neutral')
   }
+}
+
+// Returns the landing Y coordinate: either the top edge of the active app window
+// (if perching is enabled and BENI is above/near it) or the bottom screen floor.
+function getFloorYForX(x) {
+  const screenFloor = viewH - SIZE - FLOOR_MARGIN
+  if (perchEnabled && activeWin) {
+    const centerX = x + SIZE / 2
+    const withinX = centerX >= activeWin.x + 24 && centerX <= activeWin.x + activeWin.width - 24
+    const perchY = activeWin.y - SIZE + 18
+    if (withinX && perchY >= 0 && perchY < screenFloor - 40 && motion.y <= perchY + 26) {
+      return perchY
+    }
+  }
+  return screenFloor
 }
 
 pet.addEventListener('pointerup', release)
@@ -317,9 +336,15 @@ let lastTick = performance.now()
 function tick(now) {
   const dt = Math.min((now - lastTick) / 1000, 0.05)
   lastTick = now
-  const floorY = viewH - SIZE - FLOOR_MARGIN
+  const floorY = getFloorYForX(motion.x)
 
   if (!motion.held) {
+    // Drop with gravity if the window BENI was perched on moved away or closed
+    if (!falling && motion.y < floorY - 12 && roamMode !== 'climb') {
+      falling = true
+      motion.vy = 0
+      playClip('Fall')
+    }
     if (falling) {
       motion.vy += 1800 * dt
       motion.x += motion.vx * 55 * dt
@@ -338,6 +363,7 @@ function tick(now) {
           falling = false
           playClip('Land')
           playSfx('land', [392, 523])
+          bridge?.savePosition({ x: motion.x, y: motion.y })
           landTimer = setTimeout(() => {
             if (!motion.held && !falling && Date.now() >= agentHoldUntil) {
               setStatusDot(null)
@@ -395,6 +421,41 @@ bridge?.onPlayClip(clip => {
 bridge?.onSetRoam(enabled => {
   roamEnabled = enabled
   showBubble(enabled ? 'Roaming on!' : 'Staying put.', 1800)
+})
+bridge?.onSetPerch(enabled => {
+  perchEnabled = enabled
+  if (!enabled) activeWin = null
+  showBubble(enabled ? 'Window perch on!' : 'Staying on Dock.', 1800)
+})
+bridge?.onActiveWindow(winRect => {
+  activeWin = winRect
+})
+bridge?.onBreakCoach(({ msg }) => {
+  clearTimeout(breakTimer)
+  playClip('Stretch')
+  setStatusDot('#ffb703')
+  showBubble(msg || 'Time to stretch!', 9000)
+  playSfx('alert', [587, 784, 587])
+  agentHoldUntil = Date.now() + 9000
+  breakTimer = setTimeout(() => {
+    playClip('Pointing')
+    showBubble('Stand up & grab water!', 4500)
+  }, 4200)
+})
+bridge?.onHydrateSettings(s => {
+  if (!s) return
+  if (typeof s.roamEnabled === 'boolean') roamEnabled = s.roamEnabled
+  if (typeof s.perchEnabled === 'boolean') perchEnabled = s.perchEnabled
+  if (typeof s.soundEnabled === 'boolean') sfx.setEnabled(s.soundEnabled)
+  if (Number.isFinite(s.petSize) && s.petSize >= 100) {
+    SIZE = s.petSize
+    pet.style.width = `${SIZE}px`
+    pet.style.height = `${SIZE}px`
+  }
+  if (s.lastPos && Number.isFinite(s.lastPos.x) && Number.isFinite(s.lastPos.y)) {
+    motion.x = Math.max(0, Math.min(viewW - SIZE, s.lastPos.x))
+    motion.y = Math.max(0, Math.min(viewH - SIZE - FLOOR_MARGIN, s.lastPos.y))
+  }
 })
 bridge?.onSetSound(enabled => { sfx.setEnabled(enabled) })
 bridge?.onSetSize(newSize => {
