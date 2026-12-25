@@ -22,8 +22,7 @@
       "desktop/**/*",
       "assets/**/*",
       "stage.js",
-      "config.js",
-      "node_modules/three/**/*"
+      "config.js"
     ],
     "mac": {
       "target": [
