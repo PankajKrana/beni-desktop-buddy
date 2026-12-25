@@ -1,0 +1,36 @@
+{
+  "name": "beni-desktop-buddy",
+  "version": "1.0.0",
+  "description": "BENI — 3D macOS desktop companion with 27 rigged animations that reacts live to Claude and AI coding agents.",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "web": "python3 -m http.server 8088",
+    "build:mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.pankajkrana.benidesktopbuddy",
+    "productName": "BENI",
+    "files": [
+      "desktop/**/*",
+      "assets/**/*",
+      "stage.js",
+      "config.js",
+      "node_modules/three/**/*"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.utilities"
+    }
+  }
+}
