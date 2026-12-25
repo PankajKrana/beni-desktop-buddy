@@ -8,6 +8,7 @@ build
 desktop
 scripts
 supabase
+src-tauri
 package.json
 package-lock.json
 wrangler.jsonc
