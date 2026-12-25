@@ -169,7 +169,6 @@ fn start_cursor_hit_monitor(app: AppHandle, state: Arc<SharedState>) {
                     let inside = cx >= px - pad && cx <= px + ps + pad && cy >= py - pad && cy <= py + ps + pad;
                     let should_ignore = !inside;
                     if last_ignore != Some(should_ignore) {
-                        println!("[hit] inside={inside} cursor=({cx:.0},{cy:.0}) pet=({px:.0},{py:.0},{ps:.0}) scale={scale}");
                         let _ = win.set_ignore_cursor_events(should_ignore);
                         last_ignore = Some(should_ignore);
                     }
