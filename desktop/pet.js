@@ -6,8 +6,33 @@ const bubble = document.getElementById('bubble')
 const statusDot = document.getElementById('status-dot')
 const bridge = window.beniBridge
 
-const SIZE = 210
+let SIZE = 210
 const FLOOR_MARGIN = 4
+
+// Event priority so urgent states (needs_input, error, done) always break through
+// while rapid-fire tool calls don't flicker animations.
+const EVENT_PRIORITY = {
+  needs_input: 5,
+  approval: 5,
+  error: 4,
+  failed: 4,
+  done: 4,
+  success: 4,
+  start: 3,
+  greeting: 3,
+  running: 2,
+  building: 2,
+  testing: 2,
+  coding: 2,
+  editing: 2,
+  typing: 2,
+  reading: 1,
+  searching: 1,
+  thinking: 1,
+  planning: 1,
+  idle: 0,
+  sleep: 0,
+}
 
 // Agent event state → embedded GLB animation clip + bubble + indicator color
 const AGENT_STATES = {
@@ -47,6 +72,8 @@ let soundEnabled = true
 let roamEnabled = true
 let bubbleTimer = 0
 let agentHoldUntil = 0
+let lastEventAt = 0
+let lastEventPriority = 0
 let roamMode = 'sit' // 'walk' | 'run' | 'sit' | 'climb' | 'stretch' | 'sleep'
 let roamTimer = 3.5
 let dir = 1
@@ -114,6 +141,15 @@ function playClip(clip) {
 
 function handleAgentEvent(payload) {
   const key = String(payload?.state || 'idle').toLowerCase().trim()
+  const priority = EVENT_PRIORITY[key] ?? 2
+  const now = Date.now()
+  // Debounce rapid low-priority tool calls (minimum 450ms between same/lower priority)
+  if (now - lastEventAt < 450 && priority <= lastEventPriority && priority < 4) {
+    return
+  }
+  lastEventAt = now
+  lastEventPriority = priority
+
   const def = AGENT_STATES[key] || {
     clip: stage?.clips?.includes(payload?.clip) ? payload.clip : 'Neutral',
     msg: payload?.msg || '',
@@ -121,7 +157,8 @@ function handleAgentEvent(payload) {
     ms: 4500,
     notes: [523],
   }
-  const msg = payload?.msg !== undefined ? String(payload.msg) : def.msg
+  const sourcePrefix = payload?.source ? `[${String(payload.source).slice(0, 18)}] ` : ''
+  const msg = payload?.msg !== undefined ? `${sourcePrefix}${String(payload.msg)}` : (def.msg ? `${sourcePrefix}${def.msg}` : '')
   const duration = Number(payload?.duration) > 0 ? Number(payload.duration) : def.ms
 
   playClip(def.clip)
@@ -129,11 +166,11 @@ function handleAgentEvent(payload) {
   showBubble(msg, duration > 0 ? duration : 3000)
   chime(...def.notes)
 
-  agentHoldUntil = key === 'idle' ? 0 : Date.now() + (duration || 8000)
+  agentHoldUntil = key === 'idle' ? 0 : now + (duration || 8000)
   if (key === 'done' || key === 'success') stage?.boost(0.8)
   if (key === 'sleep') {
     roamMode = 'sleep'
-    agentHoldUntil = Date.now() + 60000
+    agentHoldUntil = now + 60000
   }
 }
 
@@ -342,6 +379,7 @@ function tick(now) {
     }
   }
 
+  pet.classList.toggle('airborne', motion.held || falling || motion.y < floorY - 12)
   pet.classList.toggle('flip-x', (roamMode === 'walk' || roamMode === 'run') && dir < 0 && !motion.held && Date.now() >= agentHoldUntil)
   pet.style.transform = `translate3d(${Math.round(motion.x)}px, ${Math.round(motion.y)}px, 0)`
   requestAnimationFrame(tick)
@@ -359,6 +397,15 @@ bridge?.onSetRoam(enabled => {
   showBubble(enabled ? 'Roaming on!' : 'Staying put.', 1800)
 })
 bridge?.onSetSound(enabled => { soundEnabled = enabled })
+bridge?.onSetSize(newSize => {
+  const prevFloorY = viewH - SIZE - FLOOR_MARGIN
+  const wasOnFloor = Math.abs(motion.y - prevFloorY) < 12
+  SIZE = Number(newSize) || 210
+  pet.style.width = `${SIZE}px`
+  pet.style.height = `${SIZE}px`
+  motion.x = Math.min(motion.x, Math.max(0, viewW - SIZE))
+  if (wasOnFloor) motion.y = Math.max(0, viewH - SIZE - FLOOR_MARGIN)
+})
 bridge?.onResetPos(() => {
   falling = false
   motion.x = Math.max(40, viewW - SIZE - 60)

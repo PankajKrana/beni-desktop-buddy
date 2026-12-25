@@ -24,6 +24,25 @@ html, body {
   will-change: transform;
 }
 
+.pet::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 54%;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.36) 0%, transparent 72%);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.pet.airborne::before {
+  opacity: 0.25;
+  transform: translateX(-50%) scale(0.7);
+}
+
 .pet:active {
   cursor: grabbing;
 }

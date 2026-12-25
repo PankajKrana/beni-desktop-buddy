@@ -3,6 +3,8 @@
 .assetsignore
 node_modules
 dist
+build
+.github
 desktop
 scripts
 package.json

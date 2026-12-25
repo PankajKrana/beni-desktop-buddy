@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('beniBridge', {
   onPlayClip: cb => ipcRenderer.on('play-clip', (_e, clip) => cb(clip)),
   onSetRoam: cb => ipcRenderer.on('set-roam', (_e, enabled) => cb(enabled)),
   onSetSound: cb => ipcRenderer.on('set-sound', (_e, enabled) => cb(enabled)),
+  onSetSize: cb => ipcRenderer.on('set-size', (_e, size) => cb(size)),
   onResetPos: cb => ipcRenderer.on('reset-pos', () => cb()),
   onViewport: cb => ipcRenderer.on('viewport', (_e, size) => cb(size)),
 })

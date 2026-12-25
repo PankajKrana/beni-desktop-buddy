@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage } = require('electron')
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, globalShortcut } = require('electron')
 const http = require('http')
 const fs = require('fs')
 const path = require('path')
@@ -29,6 +29,9 @@ let tray = null
 let server = null
 let roamEnabled = true
 let soundEnabled = true
+let petVisible = true
+let petScale = 1
+let loginStart = false
 
 function sendToPet(channel, payload) {
   if (win && !win.isDestroyed()) {
@@ -50,6 +53,36 @@ function rebuildTrayMenu() {
   if (!tray) return
   const menu = Menu.buildFromTemplate([
     { label: 'BENI — Desktop Buddy', enabled: false },
+    { type: 'separator' },
+    {
+      label: 'Show BENI (Cmd+Shift+B)',
+      type: 'checkbox',
+      checked: petVisible,
+      click: item => {
+        petVisible = item.checked
+        if (win && !win.isDestroyed()) {
+          if (petVisible) win.showInactive()
+          else win.hide()
+        }
+      },
+    },
+    {
+      label: 'Size',
+      submenu: [
+        { label: 'Tiny (150px)', type: 'radio', checked: petScale === 0.72, click: () => { petScale = 0.72; sendToPet('set-size', 150) } },
+        { label: 'Medium (210px)', type: 'radio', checked: petScale === 1, click: () => { petScale = 1; sendToPet('set-size', 210) } },
+        { label: 'Large (280px)', type: 'radio', checked: petScale === 1.33, click: () => { petScale = 1.33; sendToPet('set-size', 280) } },
+      ],
+    },
+    {
+      label: 'Launch at Login',
+      type: 'checkbox',
+      checked: loginStart,
+      click: item => {
+        loginStart = item.checked
+        app.setLoginItemSettings({ openAtLogin: loginStart })
+      },
+    },
     { type: 'separator' },
     {
       label: 'Roam Screen',
@@ -220,10 +253,22 @@ app.whenReady().then(async () => {
 
   tray = new Tray(createTrayIcon())
   tray.setToolTip(`BENI Desktop Buddy (http://127.0.0.1:${PORT}/event)`)
+  try {
+    loginStart = Boolean(app.getLoginItemSettings().openAtLogin)
+  } catch {}
   rebuildTrayMenu()
+
+  globalShortcut.register('CommandOrControl+Shift+B', () => {
+    if (!win || win.isDestroyed()) return
+    petVisible = !petVisible
+    if (petVisible) win.showInactive()
+    else win.hide()
+    rebuildTrayMenu()
+  })
 })
 
 app.on('will-quit', () => {
+  globalShortcut.unregisterAll()
   server?.close()
 })
 
