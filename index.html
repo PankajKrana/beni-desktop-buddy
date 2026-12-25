@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BENI — Your tiny desktop buddy</title>
+  <meta name="description" content="Meet BENI, your tiny 3D desktop companion. Toss him around, groove to your music, and watch him tidy up your Mac.">
+  <meta name="theme-color" content="#ffd2c8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tasks.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="config.js" defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true">
+    <defs>
+      <symbol id="down" viewBox="0 0 24 24">
+        <path d="M12 3v17m-7-7 7 7 7-7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <path d="M7 10V7a5 5 0 0 1 10 0v3M6 10h12q2 0 2 2v8q0 2-2 2H6q-2 0-2-2v-8q0-2 2-2Zm6 5v2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="spark" viewBox="0 0 16 16">
+        <path fill="currentColor" d="M8 0c.6 4.4 3.6 7.4 8 8-4.4.6-7.4 3.6-8 8-.6-4.4-3.6-7.4-8-8 4.4-.6 7.4-3.6 8-8Z"/>
+      </symbol>
+      <symbol id="flame" viewBox="0 0 24 24">
+        <path d="M12 2c2.5 3.6 6 6.2 6 11a6 6 0 1 1-12 0c0-2.6 1.2-4.8 2.6-6.2-.1 1.6.7 2.8 1.9 3C10.8 6.8 11.4 4.2 12 2Z" fill="var(--accent)" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 11c1.2 1.4 2.6 2.5 2.6 4.3a2.6 2.6 0 1 1-5.2 0c0-1.4 1.2-2.7 2.6-4.3Z" fill="#ffd9a0"/>
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 106 87">
+        <path d="M98 3C113 73 7 48 50 30C83 15 64 84 4 71M20 59 3 71 21 83" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="world" aria-hidden="true">
+    <div class="clouds"></div>
+    <div class="hills"></div>
+    <div class="field"></div>
+    <div class="sparkles"></div>
+  </div>
+
+  <header>
+    <a class="brand" aria-label="BENI home" href="#scene-0">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flame"/></svg>
+      <span>BENI</span>
+    </a>
+    <button class="sound" type="button" aria-label="Sound" aria-pressed="false">
+      <i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
+      <span>Sound off</span>
+    </button>
+  </header>
+
+  <main>
+    <div class="theatre">
+      <div class="stage" id="stage-host">
+        <div class="actor" id="actor">
+          <button class="buddy-hit" type="button" aria-label="Play with BENI. Tap to say hello or drag and toss him.">
+            <span class="loader-badge" id="loader-badge">Loading 3D…</span>
+          </button>
+          <span class="bubble" aria-live="polite"><svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg></span>
+          <span class="zzz" aria-hidden="true"><span>z</span><span>Z</span><span>z</span></span>
+        </div>
+        <span class="hint" aria-hidden="true">
+          Drag me!
+          <svg class="arrow" viewBox="0 0 106 87"><use href="#arrow"/></svg>
+        </span>
+        <div class="gesture-bar" role="group" aria-label="Trigger gestures">
+          <button type="button" data-gesture="Neutral">Neutral</button>
+          <button type="button" data-gesture="Greeting">Greeting</button>
+          <button type="button" data-gesture="Walk">Walk</button>
+          <button type="button" data-gesture="Run">Run</button>
+          <button type="button" data-gesture="Climb">Climb</button>
+          <button type="button" data-gesture="Sit">Sit</button>
+          <button type="button" data-gesture="Grabbed">Grabbed</button>
+          <button type="button" data-gesture="Fall">Fall</button>
+          <button type="button" data-gesture="Land">Land</button>
+          <button type="button" data-gesture="Typing">Typing</button>
+          <button type="button" data-gesture="Reading">Reading</button>
+          <button type="button" data-gesture="Pointing">Pointing</button>
+          <button type="button" data-gesture="Celebrate">Celebrate</button>
+          <button type="button" data-gesture="Stretch">Stretch</button>
+          <button type="button" data-gesture="Happy">Happy</button>
+          <button type="button" data-gesture="Laughing">Laughing</button>
+          <button type="button" data-gesture="Confident">Confident</button>
+          <button type="button" data-gesture="Respect bow">Respect bow</button>
+          <button type="button" data-gesture="Battle ready">Battle ready</button>
+          <button type="button" data-gesture="Thinking">Thinking</button>
+          <button type="button" data-gesture="Shy">Shy</button>
+          <button type="button" data-gesture="Surprised">Surprised</button>
+          <button type="button" data-gesture="Angry">Angry</button>
+          <button type="button" data-gesture="Sad">Sad</button>
+          <button type="button" data-gesture="Crying">Crying</button>
+          <button type="button" data-gesture="Scared">Scared</button>
+          <button type="button" data-gesture="Sleepy">Sleepy</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="scene" id="scene-0" aria-labelledby="h0" data-pose="idle" data-say="">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h1 id="h0" class="wordmark">BENI</h1>
+            <strong>Your tiny 3D desktop buddy.</strong>
+            <p>He hangs out on your screen, reacts to every toss, and lends a hand right on your Mac.</p>
+            <button class="join" type="button" aria-haspopup="dialog">
+              <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
+              Join the waitlist
+            </button>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+        <a class="scroll" href="#scene-1">Scroll to explore <svg aria-hidden="true" class="down"><use href="#down"/></svg></a>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-1" aria-labelledby="h1" data-pose="toss" data-say="Again!">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h2 id="h1">Catch him<br>if you can.</h2>
+            <p>Pick him up, spin him around, and give him a little toss. Shake too fast and he’ll see stars.</p>
+            <button type="button" class="reaction" data-action="1">Toss him</button>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-2" aria-labelledby="h2" data-pose="pout" data-say="Tch… fine.">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h2 id="h2">Cool head.<br>Big attitude.</h2>
+            <p>Tap him once for a friendly spark. Keep poking and you’ll earn the dramatic sideways pout.</p>
+            <button type="button" class="reaction" data-action="2">Tease him</button>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-3" aria-labelledby="h3" data-pose="play" data-say="My turn!">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h2 id="h3">Player two<br>is locked in.</h2>
+            <p>Boot up a match and he pulls up beside your window. Every clutch win gets a victory bounce.</p>
+            <button type="button" class="reaction" data-action="3">Celebrate a win</button>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-4" aria-labelledby="h4" data-pose="dance" data-say="Turn it up!">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h2 id="h4">Headphones<br>on.</h2>
+            <p>He grooves to your playlists and keeps the rhythm steady while you focus.</p>
+            <button type="button" class="reaction" data-action="4">Drop the beat</button>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-5" aria-labelledby="h5" data-pose="phone" data-say="One more…">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h2 id="h5">Quick break<br>check.</h2>
+            <p>Step away from the keyboard and he quietly checks his feed beside your dock until you’re back.</p>
+            <aside class="note-card">
+              <b>Interactive 3D GLB</b>
+              <span>Powered by your own <code>assets/model.glb</code> in Three.js.</span>
+            </aside>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-6" aria-labelledby="h6" data-pose="work" data-say="">
+      <div class="pin">
+        <div class="desk-layout copy">
+          <div class="requests">
+            <h2 id="h6">He gets<br>things done.</h2>
+            <p class="promise">Just ask. Try a tiny live preview right on this mini desktop.</p>
+            <div class="examples" role="group" aria-label="Play a little demo">
+              <button type="button" data-task="chat">Message Aria “hi”</button>
+              <button type="button" data-task="tidy">Tidy my desktop</button>
+              <button type="button" data-task="music">Play my lo-fi playlist</button>
+            </div>
+          </div>
+          <div class="mac">
+            <div class="screen">
+              <div class="desktop" aria-hidden="true">
+                <div class="menu">
+                  <svg class="menu-icon"><use href="#flame"/></svg>
+                  <b>Finder</b>
+                  <span>File&nbsp;&nbsp;Edit&nbsp;&nbsp;View</span>
+                  <span class="clock">10:45 AM</span>
+                </div>
+                <div class="dock">
+                  <i class="app files"></i>
+                  <i class="app notes"></i>
+                  <i class="app chat"></i>
+                  <i class="app music">♫</i>
+                  <i class="app pics"></i>
+                </div>
+                <div class="paper shot"></div>
+                <div class="paper memo"></div>
+                <div class="paper photo"></div>
+                <div class="folder" hidden>Desktop</div>
+                <div class="window conversation">
+                  <div class="bar">Messages</div>
+                  <div class="recipient"><i>A</i> Aria</div>
+                  <div class="thread"><span>Hey! Ready?</span><b>hi</b></div>
+                  <div class="compose"><span>Message Aria</span><i>↑</i></div>
+                </div>
+                <div class="window player">
+                  <div class="bar">Music</div>
+                  <div class="cover"><svg><use href="#flame"/></svg></div>
+                  <b>Ember lo-fi</b>
+                  <div class="track"></div>
+                  <div class="controls">◀◀ <i></i> ▶▶</div>
+                </div>
+              </div>
+              <button type="button" class="confirm" hidden>Yes, send it</button>
+            </div>
+          </div>
+          <p class="charge"><b>You stay in charge.</b> He asks before sending anything. Press <kbd>Esc</kbd> to stop him anytime.</p>
+          <span class="sr" role="status"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-7" aria-labelledby="h7" data-pose="sleep" data-say="">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h2 id="h7">Shh. He’s<br>out cold.</h2>
+            <p>When things quiet down, he reclines in the corner of your screen and drifts right off.</p>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-8" aria-labelledby="h8" data-pose="happy" data-say="See ya soon!">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <h2 id="h8">Take him<br>home.</h2>
+            <p>A tiny 3D buddy for your Mac.</p>
+            <p class="privacy"><svg aria-hidden="true" class="lock"><use href="#lock"/></svg> Local-first. No account required to play.</p>
+            <button class="join" type="button" aria-haspopup="dialog">
+              <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
+              Join the waitlist
+            </button>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="waitlist-dialog" aria-labelledby="waitlist-title">
+    <button type="button" class="close" aria-label="Close">×</button>
+    <form class="waitlist-form" novalidate>
+      <h2 id="waitlist-title">Join the waitlist</h2>
+      <p class="sub">Want BENI hanging out on your Mac?</p>
+      <label>Email
+        <input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
+      </label>
+      <label>Name <small>(optional)</small>
+        <input name="name" maxlength="80" autocomplete="given-name" placeholder="What should we call you?">
+      </label>
+      <label>What should BENI do? <small>(optional)</small>
+        <textarea name="wish" rows="2" maxlength="600" placeholder="Remind me to stretch, play music…"></textarea>
+      </label>
+      <label>How did you find this? <small>(optional)</small>
+        <select name="heard_from">
+          <option value="">Pick one</option>
+          <option>Instagram</option>
+          <option>A friend</option>
+          <option>TikTok</option>
+          <option>YouTube</option>
+          <option>X</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label class="sr" aria-hidden="true">Leave blank
+        <input name="website" tabindex="-1" autocomplete="off">
+      </label>
+      <label class="consent">
+        <input type="checkbox" name="consent" required>
+        I agree to get launch updates about BENI.
+      </label>
+      <div class="error" role="alert"></div>
+      <button class="join" type="submit">
+        <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
+        Reserve my spot
+      </button>
+    </form>
+    <div class="welcome" hidden>
+      <div class="welcome-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flame"/></svg></div>
+      <h2 tabindex="-1">You’re on the list!</h2>
+      <p>Saved your spot. You can share the page with a friend below.</p>
+      <button type="button" class="share">Share with a friend</button>
+    </div>
+  </dialog>
+</body>
+</html>
