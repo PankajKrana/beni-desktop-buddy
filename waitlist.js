@@ -32,24 +32,25 @@ export function setupWaitlist({ onChime, onModalChange }) {
 
   async function saveEntry(payload) {
     const cfg = window.COMPANION_CONFIG || {}
-    if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
-      const res = await fetch(`${cfg.supabaseUrl.replace(/\/$/, '')}/rest/v1/waitlist`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: cfg.supabaseAnonKey,
-          Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-          Prefer: 'return=minimal',
-        },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error('Could not save your spot right now. Please try again.')
-      return
+    const url = (cfg.supabaseUrl || '').replace(/\/$/, '')
+    const key = cfg.supabaseAnonKey || ''
+    if (!url || !key) {
+      throw new Error('Waitlist config failed to load. Please hard refresh (Cmd+Shift+R) and try again.')
     }
-    // Local fallback so the app works immediately without backend setup.
-    const existing = JSON.parse(localStorage.getItem(storageKey) || '[]')
-    existing.push(payload)
-    localStorage.setItem(storageKey, JSON.stringify(existing))
+    const res = await fetch(`${url}/rest/v1/waitlist`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '')
+      throw new Error(`Waitlist save failed (HTTP ${res.status})${detail ? ': ' + detail.slice(0, 120) : ''}`)
+    }
   }
 
   form.addEventListener('submit', async e => {

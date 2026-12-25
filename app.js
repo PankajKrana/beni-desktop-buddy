@@ -1,5 +1,5 @@
 import { setupTasks } from './tasks.js'
-import { setupWaitlist } from './waitlist.js'
+import { setupWaitlist } from './waitlist.js?v=3'
 import { createSfx } from './sfx.js'
 
 const sfx = createSfx({ baseUrl: '/assets/sfx/', enabled: false, volume: 0.7 })
