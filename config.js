@@ -3,8 +3,7 @@
 window.COMPANION_CONFIG = {
   name: "BENI",
   modelPath: "/assets/model.glb",
-  // Optional: set both to connect the waitlist form to Supabase.
-  // Leave blank to save signups locally in localStorage.
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  // Connected to Supabase public waitlist table (insert-only RLS).
+  supabaseUrl: "https://kmmnwagnflvrnqaojslc.supabase.co",
+  supabaseAnonKey: "sb_publishable_nnlP1T7TA8LqJSLUcmC74Q_8NEbWk3D",
 };
