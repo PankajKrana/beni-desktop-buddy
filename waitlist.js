@@ -7,7 +7,6 @@ export function setupWaitlist({ onChime, onModalChange }) {
   const shareBtn = dialog.querySelector('.share')
   const openers = [...document.querySelectorAll('.join[aria-haspopup="dialog"]')]
 
-  const cfg = window.COMPANION_CONFIG || {}
   const storageKey = 'beni_waitlist_entries_v1'
 
   function open() {
@@ -32,6 +31,7 @@ export function setupWaitlist({ onChime, onModalChange }) {
   })
 
   async function saveEntry(payload) {
+    const cfg = window.COMPANION_CONFIG || {}
     if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
       const res = await fetch(`${cfg.supabaseUrl.replace(/\/$/, '')}/rest/v1/waitlist`, {
         method: 'POST',
