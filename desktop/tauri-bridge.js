@@ -9,7 +9,11 @@
   const listen = tauri.event?.listen || (() => Promise.resolve(() => {}))
 
   window.beniBridge = {
-    setIgnoreMouse: ignore => invoke('set_ignore_mouse', { ignore: Boolean(ignore) }).catch(() => {}),
+    // Rust's start_cursor_hit_monitor owns click-through toggling so pointerenter/leave can't fight it.
+    setIgnoreMouse: ignore => {
+      if (!ignore) invoke('set_ignore_mouse', { ignore: false }).catch(() => {})
+      else invoke('set_ignore_mouse', { ignore: true }).catch(() => {})
+    },
     setPetRect: (x, y, size) => invoke('set_pet_rect', { x, y, size }).catch(() => {}),
     openContextMenu: () => invoke('open_context_menu').catch(() => {}),
     focusApp: appName => invoke('focus_app', { appName: String(appName || 'Terminal') }).catch(() => {}),

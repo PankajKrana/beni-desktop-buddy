@@ -148,7 +148,7 @@ fn start_cursor_hit_monitor(app: AppHandle, state: Arc<SharedState>) {
     thread::spawn(move || {
         let mut last_ignore: Option<bool> = None;
         loop {
-            thread::sleep(Duration::from_millis(45));
+            thread::sleep(Duration::from_millis(32));
             let dragging = state.dragging.lock().map(|d| *d).unwrap_or(false);
             if dragging {
                 if last_ignore != Some(false) {
@@ -160,14 +160,16 @@ fn start_cursor_hit_monitor(app: AppHandle, state: Arc<SharedState>) {
                 continue;
             }
             if let Some(win) = app.get_webview_window("main") {
-                if let (Ok(cursor), Ok(scale)) = (win.cursor_position(), win.scale_factor()) {
-                    let (ox, oy) = *state.overlay_origin.lock().unwrap_or_else(|e| e.into_inner());
-                    let cx = (cursor.x - ox) / scale;
-                    let cy = (cursor.y - oy) / scale;
+                if let (Ok(cursor), Ok(scale), Ok(win_pos)) = (win.cursor_position(), win.scale_factor(), win.outer_position()) {
+                    let cx = (cursor.x - win_pos.x as f64) / scale;
+                    let cy = (cursor.y - win_pos.y as f64) / scale;
                     let (px, py, ps) = *state.pet_rect.lock().unwrap_or_else(|e| e.into_inner());
-                    let inside = cx >= px && cx <= px + ps && cy >= py && cy <= py + ps;
+                    // Generous 16px grab margin so hovering near BENI immediately enables dragging
+                    let pad = 16.0;
+                    let inside = cx >= px - pad && cx <= px + ps + pad && cy >= py - pad && cy <= py + ps + pad;
                     let should_ignore = !inside;
                     if last_ignore != Some(should_ignore) {
+                        println!("[hit] inside={inside} cursor=({cx:.0},{cy:.0}) pet=({px:.0},{py:.0},{ps:.0}) scale={scale}");
                         let _ = win.set_ignore_cursor_events(should_ignore);
                         last_ignore = Some(should_ignore);
                     }

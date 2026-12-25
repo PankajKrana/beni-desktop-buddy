@@ -20,7 +20,7 @@
         "alwaysOnTop": true,
         "resizable": false,
         "skipTaskbar": true,
-        "focus": false,
+        "focus": true,
         "visible": true,
         "width": 1280,
         "height": 800

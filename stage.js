@@ -298,9 +298,9 @@ export async function mount(host, motion) {
     let rz = 0
 
     if (motion.held) {
-      rz += THREE.MathUtils.clamp(-motion.vx * 0.008, -0.32, 0.32)
-      ry += THREE.MathUtils.clamp(motion.vx * 0.006, -0.45, 0.45)
-      ty += 0.05
+      rz += THREE.MathUtils.clamp(-motion.vx * 0.005, -0.22, 0.22)
+      ry += THREE.MathUtils.clamp(motion.vx * 0.004, -0.32, 0.32)
+      ty += 0.04
     } else if (currentClip !== 'Sleepy') {
       ry += (motion.lookX || 0) * 0.34
       rx += (motion.lookY || 0) * 0.12

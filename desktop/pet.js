@@ -287,8 +287,9 @@ pet.addEventListener('pointermove', e => {
   lastY = e.clientY
   moved += Math.hypot(dx, dy)
 
-  motion.vx = dx * 0.9
-  motion.vy = dy * 0.9
+  // Smooth velocity with EMA so drag tilt & wobble feel silky, not jittery
+  motion.vx = motion.vx * 0.65 + dx * 0.35
+  motion.vy = motion.vy * 0.65 + dy * 0.35
   motion.x = Math.max(0, Math.min(viewW - SIZE, e.clientX - grabOffX))
   motion.y = Math.max(0, Math.min(viewH - SIZE - FLOOR_MARGIN, e.clientY - grabOffY))
 
@@ -462,8 +463,9 @@ function tick(now) {
 
   pet.classList.toggle('airborne', motion.held || falling || motion.y < floorY - 12)
   pet.classList.toggle('flip-x', (roamMode === 'walk' || roamMode === 'run') && dir < 0 && !motion.held && Date.now() >= agentHoldUntil)
-  pet.style.transform = `translate3d(${Math.round(motion.x)}px, ${Math.round(motion.y)}px, 0)`
-  if (now - lastRectSync > 80) {
+  pet.style.transform = `translate3d(${motion.x.toFixed(1)}px, ${motion.y.toFixed(1)}px, 0)`
+  // Skip IPC rect sync while dragging (Rust already locks click-through off during drag)
+  if (!motion.held && now - lastRectSync > 120) {
     lastRectSync = now
     bridge?.setPetRect?.(motion.x, motion.y, SIZE)
   }
