@@ -223,7 +223,7 @@ export async function mount(host, motion) {
   function resize() {
     const h = host.clientHeight || 360
     const w = host.clientWidth || h
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
     renderer.setSize(w, h, false)
   }
   const ro = new ResizeObserver(resize)

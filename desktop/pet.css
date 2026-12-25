@@ -56,7 +56,6 @@ html, body {
   width: 100% !important;
   height: 100% !important;
   display: block;
-  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.26));
 }
 
 .pet.flip-x .stage-host {
