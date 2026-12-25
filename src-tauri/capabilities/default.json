@@ -3,6 +3,9 @@
   "identifier": "default",
   "description": "Default permissions for BENI overlay window",
   "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:43110/*", "http://127.0.0.1:43110"]
+  },
   "permissions": [
     "core:default",
     "core:event:default",
