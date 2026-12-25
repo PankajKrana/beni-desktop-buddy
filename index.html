@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>BENI — Your tiny desktop buddy</title>
-  <meta name="description" content="Meet BENI, your tiny 3D desktop companion. Toss him around, groove to your music, and watch him tidy up your Mac.">
-  <meta name="theme-color" content="#ffd2c8">
+  <title>BENI — Anime 3D Desktop Buddy for Mac & Claude Code</title>
+  <meta name="description" content="Meet BENI, a 3D anime desktop companion for macOS with 27 rigged animations that roams your screen and reacts live to Claude Code and AI coding agents.">
+  <meta name="theme-color" content="#090812">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="tasks.css">
   <script type="importmap">
@@ -31,12 +31,9 @@
       <symbol id="lock" viewBox="0 0 24 24">
         <path d="M7 10V7a5 5 0 0 1 10 0v3M6 10h12q2 0 2 2v8q0 2-2 2H6q-2 0-2-2v-8q0-2 2-2Zm6 5v2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
       </symbol>
-      <symbol id="spark" viewBox="0 0 16 16">
-        <path fill="currentColor" d="M8 0c.6 4.4 3.6 7.4 8 8-4.4.6-7.4 3.6-8 8-.6-4.4-3.6-7.4-8-8 4.4-.6 7.4-3.6 8-8Z"/>
-      </symbol>
       <symbol id="flame" viewBox="0 0 24 24">
-        <path d="M12 2c2.5 3.6 6 6.2 6 11a6 6 0 1 1-12 0c0-2.6 1.2-4.8 2.6-6.2-.1 1.6.7 2.8 1.9 3C10.8 6.8 11.4 4.2 12 2Z" fill="var(--accent)" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M12 11c1.2 1.4 2.6 2.5 2.6 4.3a2.6 2.6 0 1 1-5.2 0c0-1.4 1.2-2.7 2.6-4.3Z" fill="#ffd9a0"/>
+        <path d="M12 2c2.5 3.6 6 6.2 6 11a6 6 0 1 1-12 0c0-2.6 1.2-4.8 2.6-6.2-.1 1.6.7 2.8 1.9 3C10.8 6.8 11.4 4.2 12 2Z" fill="var(--accent)" stroke="#120b16" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M12 11c1.2 1.4 2.6 2.5 2.6 4.3a2.6 2.6 0 1 1-5.2 0c0-1.4 1.2-2.7 2.6-4.3Z" fill="#ffb703"/>
       </symbol>
       <symbol id="arrow" viewBox="0 0 106 87">
         <path d="M98 3C113 73 7 48 50 30C83 15 64 84 4 71M20 59 3 71 21 83" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
@@ -46,8 +43,8 @@
 
   <div class="world" aria-hidden="true">
     <div class="clouds"></div>
-    <div class="hills"></div>
     <div class="field"></div>
+    <div class="hills"></div>
     <div class="sparkles"></div>
   </div>
 
@@ -56,10 +53,14 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flame"/></svg>
       <span>BENI</span>
     </a>
-    <button class="sound" type="button" aria-label="Sound" aria-pressed="false">
-      <i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
-      <span>Sound off</span>
-    </button>
+    <div class="header-actions">
+      <a class="nav-pill" href="#scene-agent">Live Demo</a>
+      <a class="nav-pill" href="#scene-6">Mac Preview</a>
+      <button class="sound" type="button" aria-label="Sound" aria-pressed="false">
+        <i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
+        <span>Sound off</span>
+      </button>
+    </div>
   </header>
 
   <main>
@@ -76,7 +77,7 @@
           Drag me!
           <svg class="arrow" viewBox="0 0 106 87"><use href="#arrow"/></svg>
         </span>
-        <div class="gesture-bar" role="group" aria-label="Trigger gestures">
+        <div class="gesture-bar" role="group" aria-label="Trigger all 27 rigged animations">
           <button type="button" data-gesture="Neutral">Neutral</button>
           <button type="button" data-gesture="Greeting">Greeting</button>
           <button type="button" data-gesture="Walk">Walk</button>
@@ -112,17 +113,52 @@
       <div class="pin">
         <div class="layout">
           <div class="copy">
+            <span class="kicker">27 Rigged Animations · macOS Companion</span>
             <h1 id="h0" class="wordmark">BENI</h1>
-            <strong>Your tiny 3D desktop buddy.</strong>
-            <p>He hangs out on your screen, reacts to every toss, and lends a hand right on your Mac.</p>
-            <button class="join" type="button" aria-haspopup="dialog">
-              <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
-              Join the waitlist
-            </button>
+            <strong>Your anime 3D buddy for Mac &amp; Claude Code.</strong>
+            <p>Roams transparently over every window, climbs your screen edges, and reacts live to every thought, build, error, and win from your AI coding agents.</p>
+            <div class="cta-row">
+              <a class="join" href="#scene-agent">
+                <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
+                Try Live Demo
+              </a>
+              <a class="btn-secondary" href="https://github.com/PankajKrana/beni-desktop-buddy" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+            </div>
           </div>
           <div class="spacer" aria-hidden="true"></div>
         </div>
-        <a class="scroll" href="#scene-1">Scroll to explore <svg aria-hidden="true" class="down"><use href="#down"/></svg></a>
+        <a class="scroll" href="#scene-agent">Scroll to explore <svg aria-hidden="true" class="down"><use href="#down"/></svg></a>
+      </div>
+    </section>
+
+    <section class="scene" id="scene-agent" aria-labelledby="ha" data-pose="work" data-say="Ready to code!">
+      <div class="pin">
+        <div class="layout">
+          <div class="copy">
+            <span class="kicker">Interactive Demo · Agent Bridge</span>
+            <h2 id="ha">Watch him react<br>to Claude live.</h2>
+            <p>Click any agent state below to preview the exact animation BENI plays on your Mac desktop when Claude Code or your terminal sends an event to <code>127.0.0.1:43110/event</code>.</p>
+            <div class="agent-demo-panel" role="group" aria-label="Simulate AI agent states">
+              <div class="agent-demo-head">
+                <b>Claude Code Simulator</b>
+                <span class="live-pill">Live 3D</span>
+              </div>
+              <div class="agent-grid">
+                <button type="button" class="agent-btn" data-agent="start">Session Start</button>
+                <button type="button" class="agent-btn" data-agent="thinking">Thinking</button>
+                <button type="button" class="agent-btn" data-agent="reading">Reading Files</button>
+                <button type="button" class="agent-btn" data-agent="coding">Writing Code</button>
+                <button type="button" class="agent-btn" data-agent="running">Running Build</button>
+                <button type="button" class="agent-btn" data-agent="needs_input">Needs Input</button>
+                <button type="button" class="agent-btn" data-agent="done">Tests Green</button>
+                <button type="button" class="agent-btn" data-agent="error">Build Error</button>
+                <button type="button" class="agent-btn" data-agent="sleep">Idle Nap</button>
+              </div>
+              <div class="terminal-feed" id="terminal-feed">$ curl -X POST http://127.0.0.1:43110/event -d '{"state":"start"}'</div>
+            </div>
+          </div>
+          <div class="spacer" aria-hidden="true"></div>
+        </div>
       </div>
     </section>
 
@@ -130,8 +166,9 @@
       <div class="pin">
         <div class="layout">
           <div class="copy">
-            <h2 id="h1">Catch him<br>if you can.</h2>
-            <p>Pick him up, spin him around, and give him a little toss. Shake too fast and he’ll see stars.</p>
+            <span class="kicker">Physics · Screen Gravity</span>
+            <h2 id="h1">Grab, shake,<br>and toss him.</h2>
+            <p>Pick him up directly on your screen, watch him switch to <strong>Grabbed</strong>, toss him into the air for <strong>Fall → Land</strong>, or shake fast to make him dizzy with orbiting stars.</p>
             <button type="button" class="reaction" data-action="1">Toss him</button>
           </div>
           <div class="spacer" aria-hidden="true"></div>
@@ -143,8 +180,9 @@
       <div class="pin">
         <div class="layout">
           <div class="copy">
-            <h2 id="h2">Cool head.<br>Big attitude.</h2>
-            <p>Tap him once for a friendly spark. Keep poking and you’ll earn the dramatic sideways pout.</p>
+            <span class="kicker">Emotions · 27 Clips</span>
+            <h2 id="h2">Full anime<br>attitude.</h2>
+            <p>From <strong>Respect bow</strong> and <strong>Confident</strong> to <strong>Angry</strong>, <strong>Shy</strong>, <strong>Laughing</strong>, and <strong>Crying</strong> — every clip cross-fades smoothly in real time.</p>
             <button type="button" class="reaction" data-action="2">Tease him</button>
           </div>
           <div class="spacer" aria-hidden="true"></div>
@@ -152,42 +190,14 @@
       </div>
     </section>
 
-    <section class="scene" id="scene-3" aria-labelledby="h3" data-pose="play" data-say="My turn!">
+    <section class="scene" id="scene-3" aria-labelledby="h3" data-pose="power" data-say="Firing up!">
       <div class="pin">
         <div class="layout">
           <div class="copy">
-            <h2 id="h3">Player two<br>is locked in.</h2>
-            <p>Boot up a match and he pulls up beside your window. Every clutch win gets a victory bounce.</p>
-            <button type="button" class="reaction" data-action="3">Celebrate a win</button>
-          </div>
-          <div class="spacer" aria-hidden="true"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="scene" id="scene-4" aria-labelledby="h4" data-pose="dance" data-say="Turn it up!">
-      <div class="pin">
-        <div class="layout">
-          <div class="copy">
-            <h2 id="h4">Headphones<br>on.</h2>
-            <p>He grooves to your playlists and keeps the rhythm steady while you focus.</p>
-            <button type="button" class="reaction" data-action="4">Drop the beat</button>
-          </div>
-          <div class="spacer" aria-hidden="true"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="scene" id="scene-5" aria-labelledby="h5" data-pose="phone" data-say="One more…">
-      <div class="pin">
-        <div class="layout">
-          <div class="copy">
-            <h2 id="h5">Quick break<br>check.</h2>
-            <p>Step away from the keyboard and he quietly checks his feed beside your dock until you’re back.</p>
-            <aside class="note-card">
-              <b>Interactive 3D GLB</b>
-              <span>Powered by your own <code>assets/model.glb</code> in Three.js.</span>
-            </aside>
+            <span class="kicker">VFX · Ember Aura</span>
+            <h2 id="h3">Battle ready<br>for big builds.</h2>
+            <p>When your build or test suite kicks off, BENI ignites a glowing 3D ember ring and rising golden sparks right beside your terminal.</p>
+            <button type="button" class="reaction" data-action="3">Ignite aura</button>
           </div>
           <div class="spacer" aria-hidden="true"></div>
         </div>
@@ -198,12 +208,13 @@
       <div class="pin">
         <div class="desk-layout copy">
           <div class="requests">
-            <h2 id="h6">He gets<br>things done.</h2>
-            <p class="promise">Just ask. Try a tiny live preview right on this mini desktop.</p>
+            <span class="kicker">Mini Desktop Preview</span>
+            <h2 id="h6">He stays in<br>your flow.</h2>
+            <p class="promise">Try a tiny scripted preview on this dark-mode mini desktop.</p>
             <div class="examples" role="group" aria-label="Play a little demo">
               <button type="button" data-task="chat">Message Aria “hi”</button>
               <button type="button" data-task="tidy">Tidy my desktop</button>
-              <button type="button" data-task="music">Play my lo-fi playlist</button>
+              <button type="button" data-task="music">Play Ember lo-fi</button>
             </div>
           </div>
           <div class="mac">
@@ -243,7 +254,7 @@
               <button type="button" class="confirm" hidden>Yes, send it</button>
             </div>
           </div>
-          <p class="charge"><b>You stay in charge.</b> He asks before sending anything. Press <kbd>Esc</kbd> to stop him anytime.</p>
+          <p class="charge"><b>You stay in charge.</b> Always asks before sending. Press <kbd>Esc</kbd> to stop anytime.</p>
           <span class="sr" role="status"></span>
         </div>
       </div>
@@ -253,8 +264,9 @@
       <div class="pin">
         <div class="layout">
           <div class="copy">
+            <span class="kicker">Idle State</span>
             <h2 id="h7">Shh. He’s<br>out cold.</h2>
-            <p>When things quiet down, he reclines in the corner of your screen and drifts right off.</p>
+            <p>When your coding session quiets down, he curls up beside your Dock and drifts off with floating Zzz until the next prompt hits.</p>
           </div>
           <div class="spacer" aria-hidden="true"></div>
         </div>
@@ -265,13 +277,18 @@
       <div class="pin">
         <div class="layout">
           <div class="copy">
-            <h2 id="h8">Take him<br>home.</h2>
-            <p>A tiny 3D buddy for your Mac.</p>
-            <p class="privacy"><svg aria-hidden="true" class="lock"><use href="#lock"/></svg> Local-first. No account required to play.</p>
-            <button class="join" type="button" aria-haspopup="dialog">
-              <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
-              Join the waitlist
-            </button>
+            <span class="kicker">Open Source · Free for Mac</span>
+            <h2 id="h8">Run BENI on<br>your Mac.</h2>
+            <p>Clone from GitHub and run as a transparent menu-bar overlay — or build a standalone <code>.dmg</code> with no Apple Developer ID required.</p>
+            <div class="code-card">git clone https://github.com/PankajKrana/beni-desktop-buddy<br>cd beni-desktop-buddy &amp;&amp; npm install &amp;&amp; npm start</div>
+            <p class="privacy" style="margin-top:16px"><svg aria-hidden="true" class="lock"><use href="#lock"/></svg> Localhost-only event bridge (127.0.0.1:43110). Zero cloud tracking.</p>
+            <div class="cta-row">
+              <button class="join" type="button" aria-haspopup="dialog">
+                <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
+                Join updates
+              </button>
+              <a class="btn-secondary" href="https://github.com/PankajKrana/beni-desktop-buddy" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+            </div>
           </div>
           <div class="spacer" aria-hidden="true"></div>
         </div>
@@ -282,23 +299,23 @@
   <dialog id="waitlist-dialog" aria-labelledby="waitlist-title">
     <button type="button" class="close" aria-label="Close">×</button>
     <form class="waitlist-form" novalidate>
-      <h2 id="waitlist-title">Join the waitlist</h2>
-      <p class="sub">Want BENI hanging out on your Mac?</p>
+      <h2 id="waitlist-title">Get updates</h2>
+      <p class="sub">Want new gestures &amp; macOS releases for BENI?</p>
       <label>Email
         <input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
       </label>
       <label>Name <small>(optional)</small>
         <input name="name" maxlength="80" autocomplete="given-name" placeholder="What should we call you?">
       </label>
-      <label>What should BENI do? <small>(optional)</small>
-        <textarea name="wish" rows="2" maxlength="600" placeholder="Remind me to stretch, play music…"></textarea>
+      <label>What should BENI do next? <small>(optional)</small>
+        <textarea name="wish" rows="2" maxlength="600" placeholder="Custom props, voice reactions…"></textarea>
       </label>
       <label>How did you find this? <small>(optional)</small>
         <select name="heard_from">
           <option value="">Pick one</option>
           <option>Instagram</option>
+          <option>GitHub</option>
           <option>A friend</option>
-          <option>TikTok</option>
           <option>YouTube</option>
           <option>X</option>
           <option>Other</option>
@@ -314,13 +331,13 @@
       <div class="error" role="alert"></div>
       <button class="join" type="submit">
         <svg aria-hidden="true" class="icon-inline"><use href="#flame"/></svg>
-        Reserve my spot
+        Save my spot
       </button>
     </form>
     <div class="welcome" hidden>
       <div class="welcome-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flame"/></svg></div>
       <h2 tabindex="-1">You’re on the list!</h2>
-      <p>Saved your spot. You can share the page with a friend below.</p>
+      <p>Saved your spot. Share the page with a friend below.</p>
       <button type="button" class="share">Share with a friend</button>
     </div>
   </dialog>

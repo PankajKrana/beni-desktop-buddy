@@ -77,7 +77,7 @@ function applyScene(index) {
   if (!el) return
   const pose = el.dataset.pose || 'idle'
   stageHost.classList.toggle('sleeping', pose === 'sleep')
-  document.body.classList.toggle('on-desk', index === 6)
+  document.body.classList.toggle('on-desk', el.id === 'scene-6')
   hint.hidden = index !== 0 || motion.held
   stage?.play(pose)
   say(null)
@@ -107,24 +107,57 @@ document.querySelectorAll('.reaction').forEach(btn => {
     clearTimeout(reactionTimer)
     if (action === 1) {
       stage?.boost(1.0)
+      stage?.play('Fall')
       motion.vy = -16
       say('Whoa!')
       chime(392, 523, 659)
     } else if (action === 2) {
-      stage?.play('pout')
+      stage?.play('Angry')
       say('Hey, knock it off!')
       chime(330, 294)
     } else if (action === 3) {
-      stage?.play('happy')
-      stage?.boost(0.85)
-      say('GG! We won!')
-      chime(523, 659, 784, 1046)
+      stage?.play('Battle ready')
+      stage?.boost(0.6)
+      say('Firing up!')
+      chime(294, 370, 440, 587)
     } else if (action === 4) {
-      stage?.play('dance')
+      stage?.play('Celebrate')
       say('Good vibes!')
       chime(440, 554, 659)
     }
-    reactionTimer = setTimeout(() => applyScene(activeScene), 2200)
+    reactionTimer = setTimeout(() => applyScene(activeScene), 2400)
+  })
+})
+
+// Live Claude Code / Agent Simulator buttons
+const agentDemoMap = {
+  start:       { clip: 'Greeting',     say: 'Ready to code!',        notes: [523, 659] },
+  thinking:    { clip: 'Thinking',     say: 'Planning the change…',  notes: [440] },
+  reading:     { clip: 'Reading',      say: 'Reading files…',        notes: [440, 523] },
+  coding:      { clip: 'Typing',       say: 'Writing code…',         notes: [523, 587] },
+  running:     { clip: 'Battle ready', say: 'Running build…',        notes: [294, 370, 440, 587] },
+  needs_input: { clip: 'Pointing',     say: 'Need your approval!',   notes: [587, 784, 587] },
+  done:        { clip: 'Celebrate',    say: 'All tests green!',      notes: [523, 659, 784, 1046] },
+  error:       { clip: 'Angry',        say: 'Hit a build error!',    notes: [330, 294] },
+  sleep:       { clip: 'Sleepy',       say: 'Zzz…',                  notes: [330, 294] },
+}
+const agentBtns = [...document.querySelectorAll('[data-agent]')]
+const terminalFeed = $('#terminal-feed')
+agentBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.agent
+    const def = agentDemoMap[key]
+    if (!def) return
+    clearTimeout(reactionTimer)
+    agentBtns.forEach(b => b.classList.toggle('active', b === btn))
+    stageHost.classList.toggle('sleeping', key === 'sleep')
+    stage?.play(def.clip)
+    if (key === 'done' || key === 'running') stage?.boost(0.65)
+    say(def.say)
+    chime(...def.notes)
+    if (terminalFeed) {
+      terminalFeed.textContent = `$ curl -X POST http://127.0.0.1:43110/event -d '{"state":"${key}","msg":"${def.say}"}'`
+    }
   })
 })
 
