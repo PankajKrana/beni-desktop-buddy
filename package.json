@@ -21,6 +21,7 @@
     "files": [
       "desktop/**/*",
       "assets/**/*",
+      "sfx.js",
       "stage.js",
       "config.js"
     ],

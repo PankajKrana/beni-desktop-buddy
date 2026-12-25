@@ -1,4 +1,7 @@
 import { mount } from '../stage.js'
+import { createSfx } from '../sfx.js'
+
+const sfx = createSfx({ baseUrl: '/assets/sfx/', enabled: true, volume: 0.65 })
 
 const pet = document.getElementById('pet')
 const stageHost = document.getElementById('stage-host')
@@ -67,8 +70,6 @@ const AGENT_STATES = {
 }
 
 let stage = null
-let audioCtx = null
-let soundEnabled = true
 let roamEnabled = true
 let bubbleTimer = 0
 let agentHoldUntil = 0
@@ -94,22 +95,11 @@ const motion = {
 }
 
 function chime(...notes) {
-  if (!soundEnabled || !notes.length) return
-  audioCtx ??= new AudioContext()
-  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
-  notes.forEach((freq, i) => {
-    const osc = audioCtx.createOscillator()
-    const gain = audioCtx.createGain()
-    const t = audioCtx.currentTime + i * 0.08
-    osc.type = 'triangle'
-    osc.frequency.value = freq
-    gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(0.04, t + 0.012)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
-    osc.connect(gain).connect(audioCtx.destination)
-    osc.start(t)
-    osc.stop(t + 0.3)
-  })
+  sfx.chime(notes)
+}
+
+function playSfx(name, fallbackNotes) {
+  sfx.play(name, fallbackNotes)
 }
 
 function showBubble(text, ms = 3200) {
@@ -164,7 +154,17 @@ function handleAgentEvent(payload) {
   playClip(def.clip)
   setStatusDot(def.color)
   showBubble(msg, duration > 0 ? duration : 3000)
-  chime(...def.notes)
+  const SFX_BY_STATE = {
+    start: 'greeting', greeting: 'greeting',
+    thinking: 'thinking', planning: 'thinking', reading: 'thinking', searching: 'thinking',
+    coding: 'typing', editing: 'typing', typing: 'typing',
+    running: 'powerup', building: 'powerup', testing: 'powerup',
+    needs_input: 'alert', approval: 'alert',
+    done: 'celebrate', success: 'celebrate', happy: 'celebrate', laugh: 'celebrate',
+    error: 'error', failed: 'error', cry: 'error',
+    sleep: 'sleep',
+  }
+  playSfx(SFX_BY_STATE[key], def.notes)
 
   agentHoldUntil = key === 'idle' ? 0 : now + (duration || 8000)
   if (key === 'done' || key === 'success') stage?.boost(0.8)
@@ -219,7 +219,7 @@ pet.addEventListener('pointerdown', e => {
 
   playClip('Grabbed')
   showBubble('Hey!', 1800)
-  chime(440, 554)
+  playSfx('grab', [440, 554])
 })
 
 pet.addEventListener('pointermove', e => {
@@ -337,7 +337,7 @@ function tick(now) {
           motion.vy = 0
           falling = false
           playClip('Land')
-          chime(392, 523)
+          playSfx('land', [392, 523])
           landTimer = setTimeout(() => {
             if (!motion.held && !falling && Date.now() >= agentHoldUntil) {
               setStatusDot(null)
@@ -396,7 +396,7 @@ bridge?.onSetRoam(enabled => {
   roamEnabled = enabled
   showBubble(enabled ? 'Roaming on!' : 'Staying put.', 1800)
 })
-bridge?.onSetSound(enabled => { soundEnabled = enabled })
+bridge?.onSetSound(enabled => { sfx.setEnabled(enabled) })
 bridge?.onSetSize(newSize => {
   const prevFloorY = viewH - SIZE - FLOOR_MARGIN
   const wasOnFloor = Math.abs(motion.y - prevFloorY) < 12

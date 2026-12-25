@@ -25,7 +25,7 @@ function createAura() {
   const ringMat = new THREE.MeshBasicMaterial({
     color: 0xff6b35,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.7,
     side: THREE.DoubleSide,
   })
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 36), ringMat)
@@ -48,7 +48,33 @@ function createAura() {
   return group
 }
 
-// Map app pose names to exact embedded clip names in Benimaru gestures (1).glb
+function createContactShadow() {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2)
+  grad.addColorStop(0, 'rgba(10, 6, 14, 0.42)')
+  grad.addColorStop(0.5, 'rgba(10, 6, 14, 0.18)')
+  grad.addColorStop(1, 'rgba(10, 6, 14, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, size, size)
+
+  const tex = new THREE.CanvasTexture(canvas)
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.85,
+  })
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.62), mat)
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.set(0, -0.84, 0)
+  return mesh
+}
+
+// Map app pose names to exact embedded clip names in model.glb
 const POSE_TO_CLIP = {
   idle: 'Neutral',
   toss: 'Surprised',
@@ -73,25 +99,45 @@ const POSE_TO_CLIP = {
   stretch: 'Stretch',
 }
 
+// Per-clip playback speed, cross-fade timing, and subtle vertical framing offset
+const CLIP_SETTINGS = {
+  Neutral:        { speed: 1.0,  fade: 0.30, yOffset: 0 },
+  Walk:           { speed: 1.18, fade: 0.22, yOffset: 0.01 },
+  Run:            { speed: 1.32, fade: 0.18, yOffset: 0.02 },
+  Climb:          { speed: 1.15, fade: 0.20, yOffset: 0.02 },
+  Grabbed:        { speed: 1.20, fade: 0.12, yOffset: 0.04 },
+  Fall:           { speed: 1.10, fade: 0.14, yOffset: 0.03 },
+  Land:           { speed: 1.15, fade: 0.12, yOffset: -0.02 },
+  Typing:         { speed: 1.12, fade: 0.24, yOffset: 0 },
+  Reading:        { speed: 0.95, fade: 0.28, yOffset: 0 },
+  Pointing:       { speed: 1.08, fade: 0.20, yOffset: 0.01 },
+  Celebrate:      { speed: 1.16, fade: 0.20, yOffset: 0.03 },
+  'Battle ready': { speed: 1.12, fade: 0.22, yOffset: 0.02 },
+  'Respect bow':  { speed: 0.92, fade: 0.26, yOffset: 0 },
+  Stretch:        { speed: 0.90, fade: 0.30, yOffset: 0 },
+  Sleepy:         { speed: 0.72, fade: 0.45, yOffset: -0.03 },
+}
+
 export async function mount(host, motion) {
   const cfg = window.COMPANION_CONFIG || {}
-  const modelPath = cfg.modelPath || './assets/model.glb'
+  const modelPath = cfg.modelPath || '/assets/model.glb'
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
   const canvas = renderer.domElement
   canvas.setAttribute('aria-hidden', 'true')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.12
+  renderer.toneMappingExposure = 1.16
 
   const scene = new THREE.Scene()
-  const key = new THREE.DirectionalLight(0xfff7f0, 2.0)
-  key.position.set(2.2, 3.6, 3.8)
-  const fill = new THREE.DirectionalLight(0xffd5cc, 0.95)
-  fill.position.set(-2.5, 1.5, 1.8)
-  const rim = new THREE.DirectionalLight(0xffffff, 1.0)
-  rim.position.set(0, 2.5, -3.5)
-  const hemi = new THREE.HemisphereLight(0xfff8f2, 0xd8a898, 1.15)
+  // Balanced anime 3-point + warm ember rim lighting
+  const key = new THREE.DirectionalLight(0xfff6eb, 2.2)
+  key.position.set(2.4, 3.8, 3.9)
+  const fill = new THREE.DirectionalLight(0xdbeafe, 0.85)
+  fill.position.set(-2.6, 1.4, 1.9)
+  const rim = new THREE.DirectionalLight(0xff8c52, 1.45)
+  rim.position.set(-0.6, 2.8, -3.6)
+  const hemi = new THREE.HemisphereLight(0xfff8f2, 0x7c5158, 1.05)
   scene.add(key, fill, rim, hemi)
 
   const camera = new THREE.OrthographicCamera(-1.15, 1.15, 1.15, -1.15, 0.1, 20)
@@ -99,6 +145,9 @@ export async function mount(host, motion) {
 
   const pivot = new THREE.Group()
   scene.add(pivot)
+
+  const shadow = createContactShadow()
+  scene.add(shadow)
 
   const stars = createDizzyStars()
   scene.add(stars)
@@ -110,7 +159,7 @@ export async function mount(host, motion) {
   const gltf = await loader.loadAsync(modelPath)
   const model = gltf.scene
 
-  // Auto-normalize size and center on origin (feet at bottom of stage)
+  // Auto-normalize size and center on origin (feet near bottom of stage)
   const box = new THREE.Box3().setFromObject(model)
   const size = new THREE.Vector3()
   const center = new THREE.Vector3()
@@ -135,7 +184,7 @@ export async function mount(host, motion) {
 
   pivot.add(model)
 
-  // AnimationMixer with cross-fade support for all embedded clips
+  // AnimationMixer with per-clip cross-fade timing & playback speed
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map()
   const clipNames = []
@@ -147,19 +196,22 @@ export async function mount(host, motion) {
 
   let currentAction = null
   let currentClip = ''
+  let targetYOffset = 0
 
   function crossFadeTo(nameOrPose) {
     const resolved = actions.has(nameOrPose)
       ? nameOrPose
       : (POSE_TO_CLIP[nameOrPose] && actions.has(POSE_TO_CLIP[nameOrPose]) ? POSE_TO_CLIP[nameOrPose] : clipNames[0])
     if (!resolved || resolved === currentClip) return resolved
+    const opts = CLIP_SETTINGS[resolved] || { speed: 1.0, fade: 0.26, yOffset: 0 }
     const next = actions.get(resolved)
-    next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play()
+    next.reset().setEffectiveTimeScale(opts.speed).setEffectiveWeight(1).play()
     if (currentAction && currentAction !== next) {
-      currentAction.crossFadeTo(next, 0.28, false)
+      currentAction.crossFadeTo(next, opts.fade, false)
     }
     currentAction = next
     currentClip = resolved
+    targetYOffset = opts.yOffset
     return resolved
   }
 
@@ -240,7 +292,7 @@ export async function mount(host, motion) {
       }
     }
 
-    let ty = 0
+    let ty = targetYOffset
     let rx = 0
     let ry = 0
     let rz = 0
@@ -277,6 +329,12 @@ export async function mount(host, motion) {
     pivot.rotation.x = smooth(pivot.rotation.x, rx, 9, dt)
     pivot.rotation.y = smooth(pivot.rotation.y, ry + spinVelocity * dt * 10, 9, dt)
     pivot.rotation.z = smooth(pivot.rotation.z, rz, 9, dt)
+
+    // Ground contact shadow softens & shrinks as BENI rises
+    const lift = Math.max(0, pivot.position.y)
+    const shadowScale = Math.max(0.55, 1 - lift * 0.9)
+    shadow.scale.set(shadowScale, shadowScale, 1)
+    shadow.material.opacity = Math.max(0.22, 0.85 - lift * 1.4)
 
     renderer.render(scene, camera)
     raf = requestAnimationFrame(frame)

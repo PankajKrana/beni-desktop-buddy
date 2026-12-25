@@ -1,5 +1,8 @@
 import { setupTasks } from './tasks.js'
 import { setupWaitlist } from './waitlist.js'
+import { createSfx } from './sfx.js'
+
+const sfx = createSfx({ baseUrl: '/assets/sfx/', enabled: false, volume: 0.7 })
 
 const $ = sel => document.querySelector(sel)
 const scenes = [...document.querySelectorAll('.scene')]
@@ -25,40 +28,25 @@ const motion = {
 
 let stage = null
 let activeScene = 0
-let audioCtx = null
 let reactionTimer = 0
 let dizzyTimer = 0
 let taps = 0
 let tapResetTimer = 0
 
 function chime(...notes) {
-  if (!audioCtx || soundBtn.getAttribute('aria-pressed') !== 'true') return
-  notes.forEach((freq, i) => {
-    const osc = audioCtx.createOscillator()
-    const gain = audioCtx.createGain()
-    const t = audioCtx.currentTime + i * 0.085
-    osc.type = 'triangle'
-    osc.frequency.value = freq
-    gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(0.05, t + 0.014)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34)
-    osc.connect(gain).connect(audioCtx.destination)
-    osc.start(t)
-    osc.stop(t + 0.36)
-  })
+  sfx.chime(notes)
+}
+
+function playSfx(name, fallbackNotes) {
+  sfx.play(name, fallbackNotes)
 }
 
 soundBtn.addEventListener('click', () => {
   const on = soundBtn.getAttribute('aria-pressed') !== 'true'
-  if (on) {
-    audioCtx ??= new AudioContext()
-    audioCtx.resume()
-  } else {
-    audioCtx?.suspend()
-  }
+  sfx.setEnabled(on)
   soundBtn.setAttribute('aria-pressed', String(on))
   soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'
-  if (on) chime(523, 659, 784)
+  if (on) playSfx('greeting', [523, 659, 784])
 })
 
 function say(text) {
@@ -143,6 +131,11 @@ const agentDemoMap = {
 }
 const agentBtns = [...document.querySelectorAll('[data-agent]')]
 const terminalFeed = $('#terminal-feed')
+const agentSfx = {
+  start: 'greeting', thinking: 'thinking', reading: 'thinking',
+  coding: 'typing', running: 'powerup', needs_input: 'alert',
+  done: 'celebrate', error: 'error', sleep: 'sleep',
+}
 agentBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     const key = btn.dataset.agent
@@ -154,7 +147,7 @@ agentBtns.forEach(btn => {
     stage?.play(def.clip)
     if (key === 'done' || key === 'running') stage?.boost(0.65)
     say(def.say)
-    chime(...def.notes)
+    playSfx(agentSfx[key], def.notes)
     if (terminalFeed) {
       terminalFeed.textContent = `$ curl -X POST http://127.0.0.1:43110/event -d '{"state":"${key}","msg":"${def.say}"}'`
     }
