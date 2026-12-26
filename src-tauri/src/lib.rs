@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+#[cfg(target_os = "macos")]
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -182,8 +183,6 @@ fn start_cursor_hit_monitor(app: AppHandle, state: Arc<SharedState>) {
             }
         }
     });
-    #[cfg(not(target_os = "macos"))]
-    let _ = (app, state);
 }
 
 #[tauri::command]
