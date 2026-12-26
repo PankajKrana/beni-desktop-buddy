@@ -74,48 +74,52 @@ function createContactShadow() {
   return mesh
 }
 
-// Map app pose names to exact embedded clip names in model.glb
+// Map app pose names to exact embedded clip names in goku_animated.glb
 const POSE_TO_CLIP = {
   idle: 'Neutral',
+  fly: 'goku_skeleton|fly_idle',
   toss: 'Surprised',
   pout: 'Angry',
-  play: 'Sit',
-  dance: 'Celebrate',
+  play: 'Sit_Dangle',
+  dance: 'Celebrate_Jump',
   phone: 'Reading',
   work: 'Typing',
   sleep: 'Sleepy',
   happy: 'Happy',
-  wave: 'Greeting',
-  bow: 'Respect bow',
-  power: 'Battle ready',
-  shy: 'Shy',
+  wave: 'Wave',
+  bow: 'Greeting',
+  power: 'Battle_Ready',
+  shy: 'Happy',
   walk: 'Walk',
   run: 'Run',
   climb: 'Climb',
-  grabbed: 'Grabbed',
-  fall: 'Fall',
+  sit: 'Sit_Dangle',
+  grabbed: 'Fall_Grabbed',
+  fall: 'Fall_Grabbed',
   land: 'Land',
-  pointing: 'Pointing',
-  stretch: 'Stretch',
+  pointing: 'Pointing_Alert',
+  stretch: 'Stretch_Yawn',
+  celebrate: 'Celebrate_Jump',
 }
 
 // Per-clip playback speed, cross-fade timing, and subtle vertical framing offset
 const CLIP_SETTINGS = {
-  Neutral:        { speed: 1.0,  fade: 0.30, yOffset: 0 },
-  Walk:           { speed: 1.18, fade: 0.22, yOffset: 0.01 },
-  Run:            { speed: 1.32, fade: 0.18, yOffset: 0.02 },
-  Climb:          { speed: 1.15, fade: 0.20, yOffset: 0.02 },
-  Grabbed:        { speed: 1.20, fade: 0.12, yOffset: 0.04 },
-  Fall:           { speed: 1.10, fade: 0.14, yOffset: 0.03 },
-  Land:           { speed: 1.15, fade: 0.12, yOffset: -0.02 },
-  Typing:         { speed: 1.12, fade: 0.24, yOffset: 0 },
-  Reading:        { speed: 0.95, fade: 0.28, yOffset: 0 },
-  Pointing:       { speed: 1.08, fade: 0.20, yOffset: 0.01 },
-  Celebrate:      { speed: 1.16, fade: 0.20, yOffset: 0.03 },
-  'Battle ready': { speed: 1.12, fade: 0.22, yOffset: 0.02 },
-  'Respect bow':  { speed: 0.92, fade: 0.26, yOffset: 0 },
-  Stretch:        { speed: 0.90, fade: 0.30, yOffset: 0 },
-  Sleepy:         { speed: 0.72, fade: 0.45, yOffset: -0.03 },
+  Neutral:                  { speed: 1.0,  fade: 0.30, yOffset: 0 },
+  'goku_skeleton|fly_idle': { speed: 1.0,  fade: 0.30, yOffset: 0.08 },
+  Walk:                     { speed: 1.18, fade: 0.22, yOffset: 0.01 },
+  Run:                      { speed: 1.32, fade: 0.18, yOffset: 0.02 },
+  Climb:                    { speed: 1.15, fade: 0.20, yOffset: 0.02 },
+  Sit_Dangle:               { speed: 1.0,  fade: 0.26, yOffset: 0 },
+  Fall_Grabbed:             { speed: 1.15, fade: 0.12, yOffset: 0.04 },
+  Land:                     { speed: 1.15, fade: 0.12, yOffset: -0.02 },
+  Typing:                   { speed: 1.12, fade: 0.24, yOffset: 0 },
+  Reading:                  { speed: 0.95, fade: 0.28, yOffset: 0 },
+  Pointing_Alert:           { speed: 1.08, fade: 0.20, yOffset: 0.01 },
+  Celebrate_Jump:           { speed: 1.14, fade: 0.20, yOffset: 0.03 },
+  Wave:                     { speed: 1.05, fade: 0.22, yOffset: 0 },
+  Stretch_Yawn:             { speed: 0.92, fade: 0.30, yOffset: 0 },
+  Battle_Ready:             { speed: 1.12, fade: 0.22, yOffset: 0.02 },
+  Sleepy:                   { speed: 0.72, fade: 0.45, yOffset: -0.03 },
 }
 
 export async function mount(host, motion) {
@@ -273,7 +277,7 @@ export async function mount(host, motion) {
 
     mixer.update(dt)
 
-    const showAura = currentClip === 'Battle ready'
+    const showAura = currentClip === 'Battle_Ready' || currentClip === 'Battle ready'
     aura.visible = showAura
     if (showAura) {
       const pulse = 1 + Math.sin(elapsed * 10) * 0.12

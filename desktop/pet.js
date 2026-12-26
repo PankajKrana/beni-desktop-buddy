@@ -91,23 +91,23 @@ const AGENT_STATES = {
   coding:      { clip: 'Typing',       msg: 'Writing code…',         color: '#a87be8', ms: 12000, notes: [523, 587] },
   editing:     { clip: 'Typing',       msg: 'Editing…',              color: '#a87be8', ms: 12000, notes: [523, 587] },
   typing:      { clip: 'Typing',       msg: 'Typing…',               color: '#a87be8', ms: 12000, notes: [523, 587] },
-  running:     { clip: 'Battle ready', msg: 'Running command…',      color: '#ff6b35', ms: 12000, notes: [294, 370, 440] },
-  building:    { clip: 'Battle ready', msg: 'Building…',             color: '#ff6b35', ms: 12000, notes: [294, 370, 440] },
-  testing:     { clip: 'Battle ready', msg: 'Running tests…',        color: '#ff6b35', ms: 12000, notes: [294, 370, 440] },
-  needs_input: { clip: 'Pointing',     msg: 'Need your input!',      color: '#ff9500', ms: 15000, notes: [587, 784, 587] },
-  approval:    { clip: 'Pointing',     msg: 'Waiting for approval!', color: '#ff9500', ms: 15000, notes: [587, 784, 587] },
-  done:        { clip: 'Celebrate',    msg: 'Done!',                 color: '#4cd964', ms: 4800, notes: [523, 659, 784, 1046] },
-  success:     { clip: 'Celebrate',    msg: 'All green!',            color: '#4cd964', ms: 4800, notes: [523, 659, 784, 1046] },
-  happy:       { clip: 'Happy',        msg: 'Nice!',                 color: '#4cd964', ms: 4000, notes: [523, 659, 784] },
-  laugh:       { clip: 'Laughing',     msg: 'Hahaha!',               color: '#4cd964', ms: 3500, notes: [587, 698, 880] },
-  confident:   { clip: 'Confident',    msg: 'Got it.',               color: '#4cd964', ms: 3500, notes: [392, 523, 659] },
-  warning:     { clip: 'Surprised',    msg: 'Heads up!',             color: '#ffcc00', ms: 4000, notes: [659, 880] },
-  error:       { clip: 'Angry',        msg: 'Hit an error!',         color: '#ff3b30', ms: 5500, notes: [330, 294] },
-  failed:      { clip: 'Sad',          msg: 'Failed…',               color: '#ff3b30', ms: 5500, notes: [330, 262] },
-  cry:         { clip: 'Crying',       msg: 'Uh oh…',                color: '#ff3b30', ms: 5000, notes: [294, 247] },
-  scared:      { clip: 'Scared',       msg: 'Yikes!',                color: '#ff9500', ms: 4000, notes: [523, 392] },
-  shy:         { clip: 'Shy',          msg: 'Thanks!',               color: '#ff85a2', ms: 3500, notes: [440, 523] },
-  bow:         { clip: 'Respect bow',  msg: 'At your service.',      color: '#5aa9e6', ms: 3500, notes: [392, 494] },
+  running:     { clip: 'Battle_Ready',   msg: 'Running command…',      color: '#ff6b35', ms: 12000, notes: [294, 370, 440] },
+  building:    { clip: 'Battle_Ready',   msg: 'Building…',             color: '#ff6b35', ms: 12000, notes: [294, 370, 440] },
+  testing:     { clip: 'Battle_Ready',   msg: 'Running tests…',        color: '#ff6b35', ms: 12000, notes: [294, 370, 440] },
+  needs_input: { clip: 'Pointing_Alert', msg: 'Need your input!',      color: '#ff9500', ms: 15000, notes: [587, 784, 587] },
+  approval:    { clip: 'Pointing_Alert', msg: 'Waiting for approval!', color: '#ff9500', ms: 15000, notes: [587, 784, 587] },
+  done:        { clip: 'Celebrate_Jump', msg: 'Done!',                 color: '#4cd964', ms: 4800, notes: [523, 659, 784, 1046] },
+  success:     { clip: 'Celebrate_Jump', msg: 'All green!',            color: '#4cd964', ms: 4800, notes: [523, 659, 784, 1046] },
+  happy:       { clip: 'Happy',          msg: 'Nice!',                 color: '#4cd964', ms: 4000, notes: [523, 659, 784] },
+  laugh:       { clip: 'Celebrate_Jump', msg: 'Hahaha!',               color: '#4cd964', ms: 3500, notes: [587, 698, 880] },
+  confident:   { clip: 'Confident',      msg: 'Got it.',               color: '#4cd964', ms: 3500, notes: [392, 523, 659] },
+  warning:     { clip: 'Surprised',      msg: 'Heads up!',             color: '#ffcc00', ms: 4000, notes: [659, 880] },
+  error:       { clip: 'Angry',          msg: 'Hit an error!',         color: '#ff3b30', ms: 5500, notes: [330, 294] },
+  failed:      { clip: 'Sad',            msg: 'Failed…',               color: '#ff3b30', ms: 5500, notes: [330, 262] },
+  cry:         { clip: 'Crying',         msg: 'Uh oh…',                color: '#ff3b30', ms: 5000, notes: [294, 247] },
+  scared:      { clip: 'Scared',         msg: 'Yikes!',                color: '#ff9500', ms: 4000, notes: [523, 392] },
+  shy:         { clip: 'Wave',           msg: 'Thanks!',               color: '#ff85a2', ms: 3500, notes: [440, 523] },
+  bow:         { clip: 'Greeting',       msg: 'At your service.',      color: '#5aa9e6', ms: 3500, notes: [392, 494] },
   sleep:       { clip: 'Sleepy',       msg: '',                      color: '#8e8e93', ms: 0,    notes: [330, 294] },
   idle:        { clip: 'Neutral',      msg: '',                      color: null,      ms: 0,    notes: [] },
 }
@@ -274,7 +274,7 @@ pet.addEventListener('pointerdown', e => {
   motion.vx = 0
   motion.vy = 0
 
-  playClip('Grabbed')
+  playClip('Fall_Grabbed')
   showBubble('Hey!', 1800)
   playSfx('grab', [440, 554])
 })
@@ -322,7 +322,7 @@ function release() {
   const floorY = getFloorYForX(motion.x)
   if (motion.y < floorY - 6 || Math.abs(motion.vy) > 2) {
     falling = true
-    playClip('Fall')
+    playClip('Fall_Grabbed')
     showBubble('Whoa—!', 1400)
   } else {
     playClip('Neutral')
@@ -375,11 +375,11 @@ function pickNextRoam() {
   } else if (r < 0.78) {
     roamMode = 'sit'
     roamTimer = 4.0 + Math.random() * 5.0
-    playClip('Sit')
+    playClip('Sit_Dangle')
   } else if (r < 0.9) {
     roamMode = 'stretch'
     roamTimer = 2.6
-    playClip('Stretch')
+    playClip('Stretch_Yawn')
   } else {
     roamMode = 'sleep'
     roamTimer = 7.0 + Math.random() * 5.0
@@ -399,7 +399,7 @@ function tick(now) {
     if (!falling && motion.y < floorY - 12 && roamMode !== 'climb') {
       falling = true
       motion.vy = 0
-      playClip('Fall')
+      playClip('Fall_Grabbed')
     }
     if (falling) {
       motion.vy += 1800 * dt
@@ -446,14 +446,14 @@ function tick(now) {
         if (motion.y <= 90) {
           falling = true
           motion.vy = 0
-          playClip('Fall')
+          playClip('Fall_Grabbed')
         }
       }
       if (roamTimer <= 0 && !falling) {
         if (motion.y < floorY - 8 && roamMode === 'climb') {
           falling = true
           motion.vy = 0
-          playClip('Fall')
+          playClip('Fall_Grabbed')
         } else {
           pickNextRoam()
         }
@@ -493,13 +493,13 @@ bridge?.onActiveWindow(winRect => {
 })
 bridge?.onBreakCoach(({ msg }) => {
   clearTimeout(breakTimer)
-  playClip('Stretch')
+  playClip('Stretch_Yawn')
   setStatusDot('#ffb703', 'Break', 'needs_input')
   showBubble(msg || 'Time to stretch!', 9000)
   playSfx('alert', [587, 784, 587])
   agentHoldUntil = Date.now() + 9000
   breakTimer = setTimeout(() => {
-    playClip('Pointing')
+    playClip('Pointing_Alert')
     showBubble('Stand up & grab water!', 4500)
   }, 4200)
 })
@@ -546,9 +546,9 @@ window.addEventListener('pointermove', e => {
     Date.now() - lastProximityAt > 26000
   ) {
     lastProximityAt = Date.now()
-    const clip = Math.random() < 0.55 ? 'Greeting' : 'Shy'
+    const clip = Math.random() < 0.55 ? 'Wave' : 'Happy'
     playClip(clip)
-    showBubble(clip === 'Greeting' ? 'Hey!' : 'Oh, hi there!', 1800)
+    showBubble(clip === 'Wave' ? 'Hey!' : 'Oh, hi there!', 1800)
     playSfx('greeting', [523, 659])
     agentHoldUntil = Date.now() + 2000
   }
@@ -576,7 +576,7 @@ function checkTimeOfDay() {
   } else if (hour >= 14 && hour < 17 && state.afternoon !== today) {
     state.afternoon = today
     localStorage.setItem(TOD_STORAGE_KEY, JSON.stringify(state))
-    playClip('Stretch')
+    playClip('Stretch_Yawn')
     showBubble('Afternoon stretch check!', 4000)
     playSfx('alert', [587, 784])
     agentHoldUntil = Date.now() + 4000

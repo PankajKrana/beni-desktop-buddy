@@ -95,7 +95,7 @@ document.querySelectorAll('.reaction').forEach(btn => {
     clearTimeout(reactionTimer)
     if (action === 1) {
       stage?.boost(1.0)
-      stage?.play('Fall')
+      stage?.play('Fall_Grabbed')
       motion.vy = -16
       say('Whoa!')
       chime(392, 523, 659)
@@ -104,12 +104,12 @@ document.querySelectorAll('.reaction').forEach(btn => {
       say('Hey, knock it off!')
       chime(330, 294)
     } else if (action === 3) {
-      stage?.play('Battle ready')
+      stage?.play('Battle_Ready')
       stage?.boost(0.6)
-      say('Firing up!')
+      say('Powering up!')
       chime(294, 370, 440, 587)
     } else if (action === 4) {
-      stage?.play('Celebrate')
+      stage?.play('Celebrate_Jump')
       say('Good vibes!')
       chime(440, 554, 659)
     }
@@ -123,9 +123,9 @@ const agentDemoMap = {
   thinking:    { clip: 'Thinking',     say: 'Planning the change…',  notes: [440] },
   reading:     { clip: 'Reading',      say: 'Reading files…',        notes: [440, 523] },
   coding:      { clip: 'Typing',       say: 'Writing code…',         notes: [523, 587] },
-  running:     { clip: 'Battle ready', say: 'Running build…',        notes: [294, 370, 440, 587] },
-  needs_input: { clip: 'Pointing',     say: 'Need your approval!',   notes: [587, 784, 587] },
-  done:        { clip: 'Celebrate',    say: 'All tests green!',      notes: [523, 659, 784, 1046] },
+  running:     { clip: 'Battle_Ready',   say: 'Running build…',        notes: [294, 370, 440, 587] },
+  needs_input: { clip: 'Pointing_Alert', say: 'Need your approval!',   notes: [587, 784, 587] },
+  done:        { clip: 'Celebrate_Jump', say: 'All tests green!',      notes: [523, 659, 784, 1046] },
   error:       { clip: 'Angry',        say: 'Hit a build error!',    notes: [330, 294] },
   sleep:       { clip: 'Sleepy',       say: 'Zzz…',                  notes: [330, 294] },
 }
@@ -154,29 +154,27 @@ agentBtns.forEach(btn => {
   })
 })
 
-// Quick gesture bar buttons (mapped to all 27 embedded skeletal clips)
+// Quick gesture bar buttons (mapped to all 25 embedded Goku skeletal clips)
 const gestureCopy = {
+  'goku_skeleton|fly_idle': { text: 'Floating!', notes: [523, 659], ms: 2800 },
   Neutral: { text: 'Chilling.', notes: [440], ms: 2600 },
-  Greeting: { text: 'Hey there!', notes: [523, 659], ms: 2800 },
+  Wave: { text: 'Hey! It’s me!', notes: [523, 659], ms: 2800 },
+  Greeting: { text: 'Ready to train!', notes: [523, 659], ms: 2800 },
   Walk: { text: 'Patrolling…', notes: [440, 494], ms: 3200 },
   Run: { text: 'On my way!', notes: [523, 587, 659], ms: 3000 },
   Climb: { text: 'Scaling the edge!', notes: [494, 587, 698], ms: 3000 },
-  Sit: { text: 'Comfy spot.', notes: [392, 440], ms: 3200 },
-  Grabbed: { text: 'Hey, put me down!', notes: [659, 523], ms: 2600 },
-  Fall: { text: 'Whoa—!', notes: [659, 494, 392], ms: 2400 },
+  Sit_Dangle: { text: 'Comfy spot.', notes: [392, 440], ms: 3200 },
+  Fall_Grabbed: { text: 'Whoa—!', notes: [659, 494, 392], ms: 2400 },
   Land: { text: 'Nailed it.', notes: [392, 523], ms: 1800 },
   Typing: { text: 'Coding away…', notes: [523, 587, 523], ms: 3200 },
   Reading: { text: 'Checking the diff…', notes: [440, 523], ms: 3200 },
-  Pointing: { text: 'Psst, check this!', notes: [587, 784], ms: 2800 },
-  Celebrate: { text: 'All tests green!', notes: [523, 659, 784, 1046], ms: 3000 },
-  Stretch: { text: 'Ahhh, nice stretch.', notes: [392, 494, 587], ms: 2800 },
+  Pointing_Alert: { text: 'Psst, check this!', notes: [587, 784], ms: 2800 },
+  Celebrate_Jump: { text: 'All tests green!', notes: [523, 659, 784, 1046], ms: 3000 },
+  Stretch_Yawn: { text: 'Ahhh, nice stretch.', notes: [392, 494, 587], ms: 2800 },
+  Battle_Ready: { text: 'Powering up!', notes: [294, 370, 440, 587], ms: 3200 },
   Happy: { text: 'Feeling great!', notes: [523, 659, 784], ms: 2800 },
-  Laughing: { text: 'Hahaha!', notes: [587, 698, 880], ms: 2800 },
   Confident: { text: 'I got this.', notes: [392, 523, 659], ms: 2800 },
-  'Respect bow': { text: 'At your service.', notes: [392, 494], ms: 2800 },
-  'Battle ready': { text: 'Firing up!', notes: [294, 370, 440, 587], ms: 3200 },
   Thinking: { text: 'Hmm…', notes: [392, 440], ms: 2800 },
-  Shy: { text: 'O-oh… thanks.', notes: [440, 523], ms: 2800 },
   Surprised: { text: 'Whoa!!', notes: [659, 880], ms: 2600 },
   Angry: { text: 'Hey, knock it off!', notes: [330, 294], ms: 2600 },
   Sad: { text: 'Aw…', notes: [330, 262], ms: 2600 },
@@ -229,7 +227,7 @@ hit.addEventListener('pointerdown', e => {
   shakeScore = 0
   motion.vx = 0
   motion.vy = 0
-  stage?.play('Grabbed')
+  stage?.play('Fall_Grabbed')
   say('Whoa—!')
   chime(440, 554)
 })
@@ -285,7 +283,7 @@ function releasePointer() {
   } else {
     stage?.spin(motion.vx * 0.08)
     stage?.boost(0.5)
-    stage?.play('Fall')
+    stage?.play('Fall_Grabbed')
     if (!motion.dizzy) say('Nice throw!')
     chime(523, 784)
     clearTimeout(reactionTimer)
