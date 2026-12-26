@@ -1,4 +1,4 @@
-name: Release macOS App (Rust + Tauri v2)
+name: Release Mac & Windows (Rust + Tauri v2)
 
 on:
   push:
@@ -10,8 +10,12 @@ permissions:
   contents: write
 
 jobs:
-  build-mac:
-    runs-on: macos-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,7 +25,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Build Tauri macOS DMG & App
+      - name: Build Tauri app
         run: npx --yes @tauri-apps/cli build
 
       - name: Upload GitHub Release assets
@@ -30,4 +34,6 @@ jobs:
         with:
           files: |
             src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
           generate_release_notes: true

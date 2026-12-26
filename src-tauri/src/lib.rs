@@ -182,6 +182,8 @@ fn start_cursor_hit_monitor(app: AppHandle, state: Arc<SharedState>) {
             }
         }
     });
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, state);
 }
 
 #[tauri::command]
@@ -191,8 +193,13 @@ fn open_context_menu() {
 
 #[tauri::command]
 fn focus_app(app_name: String) {
-    let target = map_focus_app(&app_name);
-    let _ = Command::new("open").args(["-a", &target]).spawn();
+    #[cfg(target_os = "macos")]
+    {
+        let target = map_focus_app(&app_name);
+        let _ = Command::new("open").args(["-a", &target]).spawn();
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app_name;
 }
 
 #[tauri::command]
@@ -301,6 +308,7 @@ fn start_http_bridge(app: AppHandle, root: PathBuf, state: Arc<SharedState>) {
 }
 
 fn start_battery_monitor(app: AppHandle) {
+    #[cfg(target_os = "macos")]
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(4));
         let mut last_charging: Option<bool> = None;
@@ -340,9 +348,12 @@ fn start_battery_monitor(app: AppHandle) {
             thread::sleep(Duration::from_secs(60));
         }
     });
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 fn start_window_perch_monitor(app: AppHandle, state: Arc<SharedState>) {
+    #[cfg(target_os = "macos")]
     thread::spawn(move || {
         let script = r#"
 tell application "System Events"
@@ -391,6 +402,8 @@ end tell
             }
         }
     });
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, state);
 }
 
 fn start_pomodoro_monitor(app: AppHandle, state: Arc<SharedState>) {
